@@ -154,6 +154,7 @@ public class FordFulkerson {
     private double excess(FlowNetwork G, int v) {
         double excess = 0.0;
         for (FlowEdge e : G.adj(v)) {
+            if (e.from() == e.to()) continue;  // self-loops have zero net flow
             if (v == e.from()) excess -= e.flow();
             else               excess += e.flow();
         }
