@@ -366,6 +366,7 @@ public class BinarySearchST<Key extends Comparable<Key>, Value> {
      * @return all keys in this symbol table
      */
     public Iterable<Key> keys() {
+        if (isEmpty()) return new Queue<Key>();
         return keys(min(), max());
     }
 
