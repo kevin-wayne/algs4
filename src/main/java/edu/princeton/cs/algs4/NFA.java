@@ -124,7 +124,7 @@ public class NFA {
                 if ((regexp.charAt(v) == txt.charAt(i)) || regexp.charAt(v) == '.')
                     match.add(v+1);
             }
-            if (match.isEmpty()) continue;
+            if (match.isEmpty()) return false;
 
             dfs = new DirectedDFS(graph, match);
             pc = new Bag<Integer>();
