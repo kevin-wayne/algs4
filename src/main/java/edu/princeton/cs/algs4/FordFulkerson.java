@@ -62,10 +62,10 @@ public class FordFulkerson {
         validate(s);
         validate(t);
         if (s == t)               throw new IllegalArgumentException("Source equals sink");
+        value = excess(G, t);
         if (!isFeasible(G, s, t)) throw new IllegalArgumentException("Initial flow is infeasible");
 
         // while there exists an augmenting path, use it
-        value = excess(G, t);
         while (hasAugmentingPath(G, s, t)) {
 
             // compute bottleneck capacity
