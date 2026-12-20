@@ -12,12 +12,15 @@ package edu.princeton.cs.algs4;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- *  This class provides methods for printing strings and numbers to standard output.
- *  <p>
- *  <b>Getting started.</b>
+ *  The {@code StdOut} class provides static methods for printing strings
+ *  and numbers to standard output.
+ *
+ *  <p><b>Getting started.</b>
  *  To use this class, you must have {@code StdOut.class} in your
  *  Java classpath. If you used our autoinstaller, you should be all set.
  *  Otherwise, either download
@@ -64,7 +67,7 @@ import java.util.Locale;
 public final class StdOut {
 
     // force Unicode UTF-8 encoding; otherwise it's system dependent
-    private static final String CHARSET_NAME = "UTF-8";
+    private static final Charset CHARSET = StandardCharsets.UTF_8;
 
     // assume language = English, country = US for consistency with StdIn
     private static final Locale LOCALE = Locale.US;
@@ -74,12 +77,7 @@ public final class StdOut {
 
     // this is called before invoking any methods
     static {
-        try {
-            out = new PrintWriter(new OutputStreamWriter(System.out, CHARSET_NAME), true);
-        }
-        catch (UnsupportedEncodingException e) {
-            System.out.println(e);
-        }
+        out = new PrintWriter(new OutputStreamWriter(System.out, CHARSET), true);
     }
 
     // don't instantiate
@@ -184,7 +182,7 @@ public final class StdOut {
 
    /**
      * Prints an object to standard output and flushes standard output.
-     * 
+     *
      * @param x the object to print
      */
     public static void print(Object x) {
@@ -194,7 +192,7 @@ public final class StdOut {
 
    /**
      * Prints a boolean to standard output and flushes standard output.
-     * 
+     *
      * @param x the boolean to print
      */
     public static void print(boolean x) {
@@ -204,7 +202,7 @@ public final class StdOut {
 
    /**
      * Prints a character to standard output and flushes standard output.
-     * 
+     *
      * @param x the character to print
      */
     public static void print(char x) {
@@ -214,7 +212,7 @@ public final class StdOut {
 
    /**
      * Prints a double to standard output and flushes standard output.
-     * 
+     *
      * @param x the double to print
      */
     public static void print(double x) {
@@ -224,7 +222,7 @@ public final class StdOut {
 
    /**
      * Prints a float to standard output and flushes standard output.
-     * 
+     *
      * @param x the float to print
      */
     public static void print(float x) {
@@ -234,7 +232,7 @@ public final class StdOut {
 
    /**
      * Prints an integer to standard output and flushes standard output.
-     * 
+     *
      * @param x the integer to print
      */
     public static void print(int x) {
@@ -244,7 +242,7 @@ public final class StdOut {
 
    /**
      * Prints a long integer to standard output and flushes standard output.
-     * 
+     *
      * @param x the long integer to print
      */
     public static void print(long x) {
@@ -254,7 +252,7 @@ public final class StdOut {
 
    /**
      * Prints a short integer to standard output and flushes standard output.
-     * 
+     *
      * @param x the short integer to print
      */
     public static void print(short x) {
@@ -299,7 +297,7 @@ public final class StdOut {
     }
 
    /**
-     * Unit tests some of the methods in {@code StdOut}.
+     * Unit tests some methods in {@code StdOut}.
      *
      * @param args the command-line arguments
      */
@@ -315,7 +313,7 @@ public final class StdOut {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

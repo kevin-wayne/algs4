@@ -81,7 +81,7 @@ import java.util.Iterator;
  *  implementation performs well, the source code was written with an emphasis
  *  on clarity, and not performance. PATRICIA performs admirably when its
  *  bit-testing loops are well tuned. Consider using the source code as a guide,
- *  should you need to produce an optimized implementation, for anther key type,
+ *  should you need to produce an optimized implementation, for another key type,
  *  or in another programming language.
  *  <p>
  *  Other resources for PATRICIA:<br>
@@ -434,7 +434,7 @@ public class PatriciaSET implements Iterable<String> {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

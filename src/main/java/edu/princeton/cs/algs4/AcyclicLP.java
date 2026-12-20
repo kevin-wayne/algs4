@@ -3,20 +3,20 @@
  *  Execution:    java AcyclicP V E
  *  Dependencies: EdgeWeightedDigraph.java DirectedEdge.java Topological.java
  *  Data files:   https://algs4.cs.princeton.edu/44sp/tinyEWDAG.txt
- *  
- *  Computes longeset paths in an edge-weighted acyclic digraph.
+ *
+ *  Computes longest paths in an edge-weighted acyclic digraph.
  *
  *  Remark: should probably check that graph is a DAG before running
  *
  *  % java AcyclicLP tinyEWDAG.txt 5
- *  5 to 0 (2.44)  5->1  0.32   1->3  0.29   3->6  0.52   6->4  0.93   4->0  0.38   
- *  5 to 1 (0.32)  5->1  0.32   
- *  5 to 2 (2.77)  5->1  0.32   1->3  0.29   3->6  0.52   6->4  0.93   4->7  0.37   7->2  0.34   
- *  5 to 3 (0.61)  5->1  0.32   1->3  0.29   
- *  5 to 4 (2.06)  5->1  0.32   1->3  0.29   3->6  0.52   6->4  0.93   
- *  5 to 5 (0.00)  
- *  5 to 6 (1.13)  5->1  0.32   1->3  0.29   3->6  0.52   
- *  5 to 7 (2.43)  5->1  0.32   1->3  0.29   3->6  0.52   6->4  0.93   4->7  0.37   
+ *  5 to 0 (2.44)  5->1  0.32   1->3  0.29   3->6  0.52   6->4  0.93   4->0  0.38
+ *  5 to 1 (0.32)  5->1  0.32
+ *  5 to 2 (2.77)  5->1  0.32   1->3  0.29   3->6  0.52   6->4  0.93   4->7  0.37   7->2  0.34
+ *  5 to 3 (0.61)  5->1  0.32   1->3  0.29
+ *  5 to 4 (2.06)  5->1  0.32   1->3  0.29   3->6  0.52   6->4  0.93
+ *  5 to 5 (0.00)
+ *  5 to 6 (1.13)  5->1  0.32   1->3  0.29   3->6  0.52
+ *  5 to 7 (2.43)  5->1  0.32   1->3  0.29   3->6  0.52   6->4  0.93   4->7  0.37
  *
  ******************************************************************************/
 
@@ -43,9 +43,9 @@ package edu.princeton.cs.algs4;
  *  where <em>V</em> is the number of vertices and <em>C</em> is the maximum
  *  absolute value of any edge weight.
  *  <p>
- *  For additional documentation,   
- *  see <a href="https://algs4.cs.princeton.edu/44sp">Section 4.4</a> of   
- *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne. 
+ *  For additional documentation,
+ *  see <a href="https://algs4.cs.princeton.edu/44sp">Section 4.4</a> of
+ *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
@@ -56,28 +56,28 @@ public class AcyclicLP {
 
     /**
      * Computes a longest paths tree from {@code s} to every other vertex in
-     * the directed acyclic graph {@code G}.
-     * @param G the acyclic digraph
+     * the directed acyclic graph {@code digraph}.
+     * @param digraph the acyclic digraph
      * @param s the source vertex
      * @throws IllegalArgumentException if the digraph is not acyclic
      * @throws IllegalArgumentException unless {@code 0 <= s < V}
      */
-    public AcyclicLP(EdgeWeightedDigraph G, int s) {
-        distTo = new double[G.V()];
-        edgeTo = new DirectedEdge[G.V()];
+    public AcyclicLP(EdgeWeightedDigraph digraph, int s) {
+        distTo = new double[digraph.V()];
+        edgeTo = new DirectedEdge[digraph.V()];
 
         validateVertex(s);
 
-        for (int v = 0; v < G.V(); v++)
+        for (int v = 0; v < digraph.V(); v++)
             distTo[v] = Double.NEGATIVE_INFINITY;
         distTo[s] = 0.0;
 
         // relax vertices in topological order
-        Topological topological = new Topological(G);
+        Topological topological = new Topological(digraph);
         if (!topological.hasOrder())
             throw new IllegalArgumentException("Digraph is not acyclic.");
         for (int v : topological.order()) {
-            for (DirectedEdge e : G.adj(v))
+            for (DirectedEdge e : digraph.adj(v))
                 relax(e);
         }
     }
@@ -88,7 +88,7 @@ public class AcyclicLP {
         if (distTo[w] < distTo[v] + e.weight()) {
             distTo[w] = distTo[v] + e.weight();
             edgeTo[w] = e;
-        }       
+        }
     }
 
     /**
@@ -147,11 +147,11 @@ public class AcyclicLP {
     public static void main(String[] args) {
         In in = new In(args[0]);
         int s = Integer.parseInt(args[1]);
-        EdgeWeightedDigraph G = new EdgeWeightedDigraph(in);
+        EdgeWeightedDigraph digraph = new EdgeWeightedDigraph(in);
 
-        AcyclicLP lp = new AcyclicLP(G, s);
+        AcyclicLP lp = new AcyclicLP(digraph, s);
 
-        for (int v = 0; v < G.V(); v++) {
+        for (int v = 0; v < digraph.V(); v++) {
             if (lp.hasPathTo(v)) {
                 StdOut.printf("%d to %d (%.2f)  ", s, v, lp.distTo(v));
                 for (DirectedEdge e : lp.pathTo(v)) {
@@ -167,7 +167,7 @@ public class AcyclicLP {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

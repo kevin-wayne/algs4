@@ -1,6 +1,6 @@
 /******************************************************************************
  *  Compilation:  javac GrayscalePicture.java
- *  Execution:    java GrayscalePicture imagename
+ *  Execution:    java GrayscalePicture filename
  *  Dependencies: none
  *
  *  Data type for manipulating individual pixels of a grayscale image. The
@@ -12,10 +12,8 @@
  *
  *  Remarks
  *  -------
- *   - pixel (x, y) is column x and row y, where (0, 0) is upper left
- *
  *   - uses BufferedImage.TYPE_INT_RGB because BufferedImage.TYPE_BYTE_GRAY
- *     seems to do some undesirable olor correction when calling getRGB() and
+ *     seems to do some undesirable color correction when calling getRGB() and
  *     setRGB()
  *
  ******************************************************************************/
@@ -25,14 +23,21 @@ package edu.princeton.cs.algs4;
 import java.awt.Color;
 import java.awt.FileDialog;
 import java.awt.Toolkit;
+
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
+
+import javax.imageio.ImageIO;
+
 import java.io.File;
 import java.io.IOException;
+
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
-import javax.imageio.ImageIO;
+
 import javax.swing.ImageIcon;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -44,16 +49,17 @@ import javax.swing.KeyStroke;
 
 
 /**
- *  This class provides methods for manipulating individual pixels of
- *  a grayscale image.
+ *  The <code>GrayscalePicture</code> data type provides a basic capability
+ *  for manipulating the individual pixels of a grayscale image.
  *  The original image can be read from a {@code PNG}, {@code GIF},
  *  or {@code JPEG} file or the user can create a blank image of a given dimension.
  *  This class includes methods for displaying the image in a window on
  *  the screen or saving it to a file.
  *  <p>
  *  Pixel (<em>col</em>, <em>row</em>) is column <em>col</em> and row <em>row</em>.
- *  By default, the origin (0, 0) is the pixel in the top-left corner,
- *  which is a common convention in image processing.
+ *  By default, the origin (0, 0) is the pixel in the top-left corner.
+ *  These are common conventions in image processing and consistent with Java's
+ *  {@link java.awt.image.BufferedImage} data type.
  *  The method {@link #setOriginLowerLeft()} change the origin to the lower left.
  *  <p>
  *  The {@code get()} and {@code set()} methods use {@link Color} objects to get
@@ -79,8 +85,9 @@ import javax.swing.KeyStroke;
 public final class GrayscalePicture implements ActionListener {
     private BufferedImage image;               // the rasterized image
     private JFrame frame;                      // on-screen view
-    private String filename;                   // name of file
+    private String title;                      // name of file
     private boolean isOriginUpperLeft = true;  // location of origin
+    private boolean isVisible = false;         // is the frame visible?
     private final int width, height;           // width and height
 
    /**
@@ -112,7 +119,7 @@ public final class GrayscalePicture implements ActionListener {
         width  = picture.width();
         height = picture.height();
         image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-        filename = picture.filename;
+        title = picture.title;
         isOriginUpperLeft = picture.isOriginUpperLeft;
         for (int col = 0; col < width(); col++)
             for (int row = 0; row < height(); row++)
@@ -122,16 +129,16 @@ public final class GrayscalePicture implements ActionListener {
    /**
      * Creates a grayscale picture by reading an image from a file or URL.
      *
-     * @param  name the name of the file (.png, .gif, or .jpg) or URL.
-     * @throws IllegalArgumentException if cannot read image
-     * @throws IllegalArgumentException if {@code name} is {@code null}
+     * @param  filename the name of the file (.png, .gif, or .jpg) or URL.
+     * @throws IllegalArgumentException if {@code filename} is {@code null}
+     * @throws IllegalArgumentException if cannot read image from file or URL
      */
-    public GrayscalePicture(String name) {
-        if (name == null) throw new IllegalArgumentException("constructor argument is null");
-        this.filename = name;
+    public GrayscalePicture(String filename) {
+        if (filename == null) throw new IllegalArgumentException("constructor argument is null");
+        title = filename;
         try {
             // try to read from file in working directory
-            File file = new File(name);
+            File file = new File(filename);
             if (file.isFile()) {
                 image = ImageIO.read(file);
             }
@@ -139,29 +146,31 @@ public final class GrayscalePicture implements ActionListener {
             else {
 
                 // resource relative to .class file
-                URL url = getClass().getResource(name);
+                URL url = getClass().getResource(filename);
 
                 // resource relative to classloader root
                 if (url == null) {
-                    url = getClass().getClassLoader().getResource(name);
+                    url = getClass().getClassLoader().getResource(filename);
                 }
-     
-                // or URL from web
+
+                // or URL from web or jar
                 if (url == null) {
-                    url = new URL(name);
+                    URI uri = new URI(filename);
+                    if (uri.isAbsolute()) url = uri.toURL();
+                    else throw new IllegalArgumentException("could not read image: '" + filename + "'");
                 }
-        
+
                 image = ImageIO.read(url);
             }
 
             if (image == null) {
-                throw new IllegalArgumentException("could not read image: " + name);
+                throw new IllegalArgumentException("could not read image: '" + filename + "'");
             }
 
             width  = image.getWidth(null);
             height = image.getHeight(null);
 
-            // convert to grayscale inplace
+            // convert to grayscale in-place
             for (int col = 0; col < width; col++) {
                 for (int row = 0; row < height; row++) {
                     Color color = new Color(image.getRGB(col, row));
@@ -170,12 +179,12 @@ public final class GrayscalePicture implements ActionListener {
                 }
             }
         }
-        catch (IOException ioe) {
-            throw new IllegalArgumentException("could not open image: " + name, ioe);
+        catch (IOException | URISyntaxException e) {
+            throw new IllegalArgumentException("could not open image: " + filename, e);
         }
     }
 
-     // Returns a grayscale version of the given color as a Color object.
+    // Returns a grayscale version of the given color as a Color object.
     private static Color toGray(Color color) {
         int r = color.getRed();
         int g = color.getGreen();
@@ -224,9 +233,10 @@ public final class GrayscalePicture implements ActionListener {
             menuBar.add(menu);
             JMenuItem menuItem1 = new JMenuItem(" Save...   ");
             menuItem1.addActionListener(this);
-            // use getMenuShortcutKeyMaskEx() in Java 10 (getMenuShortcutKeyMask() deprecated)
+            // Java 11: use getMenuShortcutKeyMaskEx()
+            // Java 8:  use getMenuShortcutKeyMask()
             menuItem1.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S,
-                                     Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()));
+                                     Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
             menu.add(menuItem1);
             frame.setJMenuBar(menuBar);
 
@@ -235,15 +245,34 @@ public final class GrayscalePicture implements ActionListener {
             frame.setContentPane(getJLabel());
             // f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-            if (filename == null) frame.setTitle(width + "-by-" + height);
-            else                  frame.setTitle(filename);
+            if (title == null) frame.setTitle(width + "-by-" + height);
+            else               frame.setTitle(title);
             frame.setResizable(false);
             frame.pack();
-            frame.setVisible(true);
         }
 
         // draw
+        frame.setVisible(true);
+        isVisible = true;
         frame.repaint();
+    }
+
+   /**
+     * Hides the window on the screen.
+     */
+    public void hide() {
+        if (frame != null) {
+            isVisible = false;
+            frame.setVisible(false);
+        }
+    }
+
+   /**
+     * Is the window containing the picture visible?
+     * @return {@code true} if the picture is visible, and {@code false} otherwise
+     */
+    public boolean isVisible() {
+        return isVisible;
     }
 
    /**
@@ -266,12 +295,12 @@ public final class GrayscalePicture implements ActionListener {
 
     private void validateRowIndex(int row) {
         if (row < 0 || row >= height())
-            throw new IllegalArgumentException("row index must be between 0 and " + (height() - 1) + ": " + row);
+            throw new IndexOutOfBoundsException("row index must be between 0 and " + (height() - 1) + ": " + row);
     }
 
     private void validateColumnIndex(int col) {
         if (col < 0 || col >= width())
-            throw new IllegalArgumentException("column index must be between 0 and " + (width() - 1) + ": " + col);
+            throw new IndexOutOfBoundsException("column index must be between 0 and " + (width() - 1) + ": " + col);
     }
 
     private void validateGrayscaleValue(int gray) {
@@ -285,7 +314,7 @@ public final class GrayscalePicture implements ActionListener {
      * @param col the column index
      * @param row the row index
      * @return the grayscale value of pixel ({@code col}, {@code row})
-     * @throws IllegalArgumentException unless both {@code 0 <= col < width} and {@code 0 <= row < height}
+     * @throws IndexOutOfBoundsException unless both {@code 0 <= col < width} and {@code 0 <= row < height}
      */
     public Color get(int col, int row) {
         validateColumnIndex(col);
@@ -303,7 +332,7 @@ public final class GrayscalePicture implements ActionListener {
      * @param col the column index
      * @param row the row index
      * @return the 8-bit integer representation of the grayscale value of pixel ({@code col}, {@code row})
-     * @throws IllegalArgumentException unless both {@code 0 <= col < width} and {@code 0 <= row < height}
+     * @throws IndexOutOfBoundsException unless both {@code 0 <= col < width} and {@code 0 <= row < height}
      */
     public int getGrayscale(int col, int row) {
         validateColumnIndex(col);
@@ -318,7 +347,7 @@ public final class GrayscalePicture implements ActionListener {
      * @param col the column index
      * @param row the row index
      * @param color the color (converts to grayscale if color is not a shade of gray)
-     * @throws IllegalArgumentException unless both {@code 0 <= col < width} and {@code 0 <= row < height}
+     * @throws IndexOutOfBoundsException unless both {@code 0 <= col < width} and {@code 0 <= row < height}
      * @throws IllegalArgumentException if {@code color} is {@code null}
      */
     public void set(int col, int row, Color color) {
@@ -336,7 +365,7 @@ public final class GrayscalePicture implements ActionListener {
      * @param col the column index
      * @param row the row index
      * @param gray the 8-bit integer representation of the grayscale value
-     * @throws IllegalArgumentException unless both {@code 0 <= col < width} and {@code 0 <= row < height}
+     * @throws IndexOutOfBoundsException unless both {@code 0 <= col < width} and {@code 0 <= row < height}
      */
     public void setGrayscale(int col, int row, int gray) {
         validateColumnIndex(col);
@@ -379,7 +408,7 @@ public final class GrayscalePicture implements ActionListener {
         sb.append(width +"-by-" + height + " grayscale picture (grayscale values given in hex)\n");
         for (int row = 0; row < height; row++) {
             for (int col = 0; col < width; col++) {
-                int gray = 0;
+                int gray;
                 if (isOriginUpperLeft) gray = 0xFF & image.getRGB(col, row);
                 else                   gray = 0xFF & image.getRGB(col, height - row - 1);
                 sb.append(String.format("%3d ", gray));
@@ -403,13 +432,16 @@ public final class GrayscalePicture implements ActionListener {
      * Saves the picture to a file in either PNG or JPEG format.
      * The filetype extension must be either .png or .jpg.
      *
-     * @param name the name of the file
-     * @throws IllegalArgumentException if {@code name} is {@code null}
+     * @param  filename the name of the file
+     * @throws IllegalArgumentException if {@code filename} is {@code null}
+     * @throws IllegalArgumentException if {@code filename} is the empty string
+     * @throws IllegalArgumentException if {@code filename} has invalid filetype extension
+     * @throws IllegalArgumentException if cannot write the file {@code filename}
      */
-    public void save(String name) {
-        if (name == null) throw new IllegalArgumentException("argument to save() is null");
-        save(new File(name));
-        filename = name;
+    public void save(String filename) {
+        if (filename == null) throw new IllegalArgumentException("argument to save() is null");
+        save(new File(filename));
+        title = filename;
     }
 
    /**
@@ -420,19 +452,30 @@ public final class GrayscalePicture implements ActionListener {
      */
     public void save(File file) {
         if (file == null) throw new IllegalArgumentException("argument to save() is null");
-        filename = file.getName();
-        if (frame != null) frame.setTitle(filename);
-        String suffix = filename.substring(filename.lastIndexOf('.') + 1);
-        if ("jpg".equalsIgnoreCase(suffix) || "png".equalsIgnoreCase(suffix)) {
-            try {
-                ImageIO.write(image, suffix, file);
-            }
-            catch (IOException e) {
-                e.printStackTrace();
-            }
+        title = file.getName();
+        if (frame != null) frame.setTitle(title);
+
+        String suffix = title.substring(title.lastIndexOf('.') + 1);
+        if (!title.contains(".") || suffix.length() == 0) {
+            System.out.printf("Error: the filename '%s' has no file extension, such as .jpg or .png\n", title);
+            return;
         }
-        else {
-            System.out.println("Error: filename must end in .jpg or .png");
+
+        try {
+            // for formats that support transparency (e.g., PNG and GIF)
+            if (ImageIO.write(image, suffix, file)) return;
+
+            // for formats that don't support transparency (e.g., JPG and BMP)
+            // create BufferedImage in RGB format and use white background
+            BufferedImage imageRGB = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+            imageRGB.createGraphics().drawImage(image, 0, 0, Color.WHITE, null);
+            if (ImageIO.write(imageRGB, suffix, file)) return;
+
+            // failed to save the file; probably wrong format
+            throw new IllegalArgumentException("The filetype '" + suffix + "' is not supported");
+        }
+        catch (IOException e) {
+            throw new IllegalArgumentException("could not write file '" + title + "'", e);
         }
     }
 
@@ -440,12 +483,19 @@ public final class GrayscalePicture implements ActionListener {
      * Opens a save dialog box when the user selects "Save As" from the menu.
      */
     @Override
-    public void actionPerformed(ActionEvent e) {
+    public void actionPerformed(ActionEvent event) {
         FileDialog chooser = new FileDialog(frame,
                              "Use a .png or .jpg extension", FileDialog.SAVE);
         chooser.setVisible(true);
-        if (chooser.getFile() != null) {
-            save(chooser.getDirectory() + File.separator + chooser.getFile());
+        String selectedDirectory = chooser.getDirectory();
+        String selectedFilename = chooser.getFile();
+        if (selectedDirectory != null && selectedFilename != null) {
+            try {
+                save(selectedDirectory + selectedFilename);
+            }
+            catch (IllegalArgumentException e) {
+                System.err.println(e.getMessage());
+            }
         }
     }
 
@@ -474,9 +524,8 @@ public final class GrayscalePicture implements ActionListener {
 
 }
 
-
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

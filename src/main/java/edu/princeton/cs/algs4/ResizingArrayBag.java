@@ -2,7 +2,7 @@
  *  Compilation:  javac ResizingArrayBag.java
  *  Execution:    java ResizingArrayBag
  *  Dependencies: StdIn.java StdOut.java
- *  
+ *
  *  Bag implementation with a resizing array.
  *
  ******************************************************************************/
@@ -13,8 +13,8 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 
 /**
- *  The {@code ResizingArrayBag} class represents a bag (or multiset) of 
- *  generic items. It supports insertion and iterating over the 
+ *  The {@code ResizingArrayBag} class represents a bag (or multiset) of
+ *  generic items. It supports insertion and iterating over the
  *  items in arbitrary order.
  *  <p>
  *  This implementation uses a resizing array.
@@ -87,11 +87,13 @@ public class ResizingArrayBag<Item> implements Iterable<Item> {
         return new ArrayIterator();
     }
 
-    // an iterator, doesn't implement remove() since it's optional
+    // an array iterator
     private class ArrayIterator implements Iterator<Item> {
         private int i = 0;
-        public boolean hasNext()  { return i < n;                               }
-        public void remove()      { throw new UnsupportedOperationException();  }
+
+        public boolean hasNext() {
+            return i < n;
+        }
 
         public Item next() {
             if (!hasNext()) throw new NoSuchElementException();
@@ -119,7 +121,7 @@ public class ResizingArrayBag<Item> implements Iterable<Item> {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

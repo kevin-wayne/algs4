@@ -13,9 +13,9 @@ package edu.princeton.cs.algs4;
  *  The {@code Date} class is an immutable data type to encapsulate a
  *  date (day, month, and year).
  *  <p>
- *  For additional documentation, 
- *  see <a href="https://algs4.cs.princeton.edu/12oop">Section 1.2</a> of 
- *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne. 
+ *  For additional documentation,
+ *  see <a href="https://algs4.cs.princeton.edu/12oop">Section 1.2</a> of
+ *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
@@ -133,8 +133,8 @@ public class Date implements Comparable<Date> {
      *
      * @return the value {@code 0} if the argument date is equal to this date;
      *         a negative integer if this date is chronologically less than
-     *         the argument date; and a positive ineger if this date is chronologically
-     *         after the argument date
+     *         the argument date; and a positive integer if this date is
+     *         chronologically after the argument date
      */
     @Override
     public int compareTo(Date that) {
@@ -211,7 +211,7 @@ public class Date implements Comparable<Date> {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

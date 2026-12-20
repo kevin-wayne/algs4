@@ -40,8 +40,8 @@ package edu.princeton.cs.algs4;
  *  Each instance method takes &Theta;(1) time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the digraph).
  *  <p>
- *  For additional documentation, 
- *  see <a href="https://algs4.cs.princeton.edu/42digraph">Section 4.2</a> of 
+ *  For additional documentation,
+ *  see <a href="https://algs4.cs.princeton.edu/42digraph">Section 4.2</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
  *
  *  @author Robert Sedgewick
@@ -54,75 +54,76 @@ public class BreadthFirstDirectedPaths {
     private int[] distTo;      // distTo[v] = length of shortest s->v path
 
     /**
-     * Computes the shortest path from {@code s} and every other vertex in graph {@code G}.
-     * @param G the digraph
+     * Computes the shortest path from {@code s} and every other vertex in {@code digraph}.
+     * @param digraph the digraph
      * @param s the source vertex
      * @throws IllegalArgumentException unless {@code 0 <= v < V}
      */
-    public BreadthFirstDirectedPaths(Digraph G, int s) {
-        marked = new boolean[G.V()];
-        distTo = new int[G.V()];
-        edgeTo = new int[G.V()];
-        for (int v = 0; v < G.V(); v++)
+    public BreadthFirstDirectedPaths(Digraph digraph, int s) {
+        marked = new boolean[digraph.V()];
+        distTo = new int[digraph.V()];
+        edgeTo = new int[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++)
             distTo[v] = INFINITY;
         validateVertex(s);
-        bfs(G, s);
+        bfs(digraph, s);
     }
 
     /**
      * Computes the shortest path from any one of the source vertices in {@code sources}
-     * to every other vertex in graph {@code G}.
-     * @param G the digraph
+     * to every other vertex in {@code digraph}.
+     * @param digraph the digraph
      * @param sources the source vertices
      * @throws IllegalArgumentException if {@code sources} is {@code null}
+     * @throws IllegalArgumentException if {@code sources} contains no vertices
      * @throws IllegalArgumentException unless each vertex {@code v} in
      *         {@code sources} satisfies {@code 0 <= v < V}
      */
-    public BreadthFirstDirectedPaths(Digraph G, Iterable<Integer> sources) {
-        marked = new boolean[G.V()];
-        distTo = new int[G.V()];
-        edgeTo = new int[G.V()];
-        for (int v = 0; v < G.V(); v++)
+    public BreadthFirstDirectedPaths(Digraph digraph, Iterable<Integer> sources) {
+        marked = new boolean[digraph.V()];
+        distTo = new int[digraph.V()];
+        edgeTo = new int[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++)
             distTo[v] = INFINITY;
         validateVertices(sources);
-        bfs(G, sources);
+        bfs(digraph, sources);
     }
 
     // BFS from single source
-    private void bfs(Digraph G, int s) {
-        Queue<Integer> q = new Queue<Integer>();
+    private void bfs(Digraph digraph, int s) {
+        Queue<Integer> queue = new Queue<Integer>();
         marked[s] = true;
         distTo[s] = 0;
-        q.enqueue(s);
-        while (!q.isEmpty()) {
-            int v = q.dequeue();
-            for (int w : G.adj(v)) {
+        queue.enqueue(s);
+        while (!queue.isEmpty()) {
+            int v = queue.dequeue();
+            for (int w : digraph.adj(v)) {
                 if (!marked[w]) {
                     edgeTo[w] = v;
                     distTo[w] = distTo[v] + 1;
                     marked[w] = true;
-                    q.enqueue(w);
+                    queue.enqueue(w);
                 }
             }
         }
     }
 
     // BFS from multiple sources
-    private void bfs(Digraph G, Iterable<Integer> sources) {
-        Queue<Integer> q = new Queue<Integer>();
+    private void bfs(Digraph digraph, Iterable<Integer> sources) {
+        Queue<Integer> queue = new Queue<Integer>();
         for (int s : sources) {
             marked[s] = true;
             distTo[s] = 0;
-            q.enqueue(s);
+            queue.enqueue(s);
         }
-        while (!q.isEmpty()) {
-            int v = q.dequeue();
-            for (int w : G.adj(v)) {
+        while (!queue.isEmpty()) {
+            int v = queue.dequeue();
+            for (int w : digraph.adj(v)) {
                 if (!marked[w]) {
                     edgeTo[w] = v;
                     distTo[w] = distTo[v] + 1;
                     marked[w] = true;
-                    q.enqueue(w);
+                    queue.enqueue(w);
                 }
             }
         }
@@ -184,16 +185,15 @@ public class BreadthFirstDirectedPaths {
         if (vertices == null) {
             throw new IllegalArgumentException("argument is null");
         }
-        int V = marked.length;
-        int count = 0;
+        int vertexCount = 0;
         for (Integer v : vertices) {
-            count++;
+            vertexCount++;
             if (v == null) {
                 throw new IllegalArgumentException("vertex is null");
             }
             validateVertex(v);
         }
-        if (count == 0) {
+        if (vertexCount == 0) {
             throw new IllegalArgumentException("zero vertices");
         }
     }
@@ -205,13 +205,13 @@ public class BreadthFirstDirectedPaths {
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        Digraph G = new Digraph(in);
-        // StdOut.println(G);
+        Digraph digraph = new Digraph(in);
+        // StdOut.println(digraph);
 
         int s = Integer.parseInt(args[1]);
-        BreadthFirstDirectedPaths bfs = new BreadthFirstDirectedPaths(G, s);
+        BreadthFirstDirectedPaths bfs = new BreadthFirstDirectedPaths(digraph, s);
 
-        for (int v = 0; v < G.V(); v++) {
+        for (int v = 0; v < digraph.V(); v++) {
             if (bfs.hasPathTo(v)) {
                 StdOut.printf("%d to %d (%d):  ", s, v, bfs.distTo(v));
                 for (int x : bfs.pathTo(v)) {
@@ -232,7 +232,7 @@ public class BreadthFirstDirectedPaths {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

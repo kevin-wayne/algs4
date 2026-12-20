@@ -9,7 +9,7 @@
  *
  *  Compute a minimum spanning forest using Boruvka's algorithm.
  *
- *  % java BoruvkaMST tinyEWG.txt 
+ *  % java BoruvkaMST tinyEWG.txt
  *  0-2 0.26000
  *  6-2 0.40000
  *  5-7 0.28000
@@ -29,7 +29,7 @@ package edu.princeton.cs.algs4;
  *  The edge weights can be positive, zero, or negative and need not
  *  be distinct. If the graph is not connected, it computes a <em>minimum
  *  spanning forest</em>, which is the union of minimum spanning trees
- *  in each connected component. The {@code weight()} method returns the 
+ *  in each connected component. The {@code weight()} method returns the
  *  weight of a minimum spanning tree and the {@code edges()} method
  *  returns its edges.
  *  <p>
@@ -58,25 +58,25 @@ package edu.princeton.cs.algs4;
  *  @author Kevin Wayne
  */
 public class BoruvkaMST {
-    private static final double FLOATING_POINT_EPSILON = 1E-12;
+    private static final double FLOATING_POINT_EPSILON = 1.0E-12;
 
     private Bag<Edge> mst = new Bag<Edge>();    // edges in MST
     private double weight;                      // weight of MST
 
     /**
      * Compute a minimum spanning tree (or forest) of an edge-weighted graph.
-     * @param G the edge-weighted graph
+     * @param graph the edge-weighted graph
      */
-    public BoruvkaMST(EdgeWeightedGraph G) {
-        UF uf = new UF(G.V());
+    public BoruvkaMST(EdgeWeightedGraph graph) {
+        UF uf = new UF(graph.V());
 
         // repeat at most log V times or until we have V-1 edges
-        for (int t = 1; t < G.V() && mst.size() < G.V() - 1; t = t + t) {
+        for (int t = 1; t < graph.V() && mst.size() < graph.V() - 1; t = t + t) {
 
             // foreach tree in forest, find closest edge
-            // if edge weights are equal, ties are broken in favor of first edge in G.edges()
-            Edge[] closest = new Edge[G.V()];
-            for (Edge e : G.edges()) {
+            // if edge weights are equal, ties are broken in favor of first edge in graph.edges()
+            Edge[] closest = new Edge[graph.V()];
+            for (Edge e : graph.edges()) {
                 int v = e.either(), w = e.other(v);
                 int i = uf.find(v), j = uf.find(w);
                 if (i == j) continue;   // same tree
@@ -85,7 +85,7 @@ public class BoruvkaMST {
             }
 
             // add newly discovered edges to MST
-            for (int i = 0; i < G.V(); i++) {
+            for (int i = 0; i < graph.V(); i++) {
                 Edge e = closest[i];
                 if (e != null) {
                     int v = e.either(), w = e.other(v);
@@ -100,7 +100,7 @@ public class BoruvkaMST {
         }
 
         // check optimality conditions
-        assert check(G);
+        assert check(graph);
     }
 
     /**
@@ -127,7 +127,7 @@ public class BoruvkaMST {
     }
 
     // check optimality conditions (takes time proportional to E V lg* V)
-    private boolean check(EdgeWeightedGraph G) {
+    private boolean check(EdgeWeightedGraph graph) {
 
         // check weight
         double totalWeight = 0.0;
@@ -140,7 +140,7 @@ public class BoruvkaMST {
         }
 
         // check that it is acyclic
-        UF uf = new UF(G.V());
+        UF uf = new UF(graph.V());
         for (Edge e : edges()) {
             int v = e.either(), w = e.other(v);
             if (uf.find(v) == uf.find(w)) {
@@ -151,7 +151,7 @@ public class BoruvkaMST {
         }
 
         // check that it is a spanning forest
-        for (Edge e : G.edges()) {
+        for (Edge e : graph.edges()) {
             int v = e.either(), w = e.other(v);
             if (uf.find(v) != uf.find(w)) {
                 System.err.println("Not a spanning forest");
@@ -163,14 +163,14 @@ public class BoruvkaMST {
         for (Edge e : edges()) {
 
             // all edges in MST except e
-            uf = new UF(G.V());
+            uf = new UF(graph.V());
             for (Edge f : mst) {
                 int x = f.either(), y = f.other(x);
                 if (f != e) uf.union(x, y);
             }
 
             // check that e is min weight edge in crossing cut
-            for (Edge f : G.edges()) {
+            for (Edge f : graph.edges()) {
                 int x = f.either(), y = f.other(x);
                 if (uf.find(x) != uf.find(y)) {
                     if (f.weight() < e.weight()) {
@@ -192,8 +192,8 @@ public class BoruvkaMST {
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        EdgeWeightedGraph G = new EdgeWeightedGraph(in);
-        BoruvkaMST mst = new BoruvkaMST(G);
+        EdgeWeightedGraph graph = new EdgeWeightedGraph(in);
+        BoruvkaMST mst = new BoruvkaMST(graph);
         for (Edge e : mst.edges()) {
             StdOut.println(e);
         }
@@ -203,7 +203,7 @@ public class BoruvkaMST {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

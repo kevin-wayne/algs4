@@ -11,10 +11,10 @@
  *
  *  Todo
  *  ----
+ *    -  Don't show window until first unbuffered drawing command or call to show()
+ *       (with setVisible not set to false).
  *    -  Add support for gradient fill, etc.
  *    -  Fix setCanvasSize() so that it can be called only once.
- *    -  Should setCanvasSize() reset xScale(), yScale(), penRadius(),
- *       penColor(), and font()
  *    -  On some systems, drawing a line (or other shape) that extends way
  *       beyond canvas (e.g., to infinity) dimensions does not get drawn.
  *
@@ -55,14 +55,14 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 
 import java.awt.image.BufferedImage;
-import java.awt.image.DirectColorModel;
-import java.awt.image.WritableRaster;
 
 import java.io.File;
 import java.io.IOException;
 
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.net.URI;
+import java.net.URISyntaxException;
 
 import java.util.LinkedList;
 import java.util.TreeSet;
@@ -78,9 +78,9 @@ import javax.swing.JMenuItem;
 import javax.swing.KeyStroke;
 
 /**
- *  The {@code StdDraw} class provides a basic capability for
- *  creating drawings with your programs. It uses a simple graphics model that
- *  allows you to create drawings consisting of points, lines, squares, 
+ *  The {@code StdDraw} class provides static methods for creating drawings
+ *  with your programs. It uses a simple graphics model that
+ *  allows you to create drawings consisting of points, lines, squares,
  *  circles, and other geometric shapes in a window on your computer and
  *  to save the drawings to a file. Standard drawing also includes
  *  facilities for text, color, pictures, and animation, along with
@@ -95,7 +95,7 @@ import javax.swing.KeyStroke;
  *  <a href = "https://introcs.cs.princeton.edu/java/stdlib/StdDraw.java">StdDraw.java</a>
  *  and put a copy in your working directory.
  *  <p>
- *  Now, type the following short program into your editor:
+ *  Now, cut-and-paste the following short program into your editor:
  *  <pre>
  *   public class TestStdDraw {
  *       public static void main(String[] args) {
@@ -186,18 +186,18 @@ import javax.swing.KeyStroke;
  *  The pen is circular, so that when you set the pen radius to <em>r</em>
  *  and draw a point, you get a circle of radius <em>r</em>. Also, lines are
  *  of thickness 2<em>r</em> and have rounded ends. The default pen radius
- *  is 0.005 and is not affected by coordinate scaling. This default pen
- *  radius is about 1/200 the width of the default canvas, so that if
- *  you draw 100 points equally spaced along a horizontal or vertical line,
- *  you will be able to see individual circles, but if you draw 200 such
+ *  is 0.002 and is not affected by coordinate scaling. This default pen
+ *  radius is about 1/500 the width of the default canvas, so that if
+ *  you draw 200 points equally spaced along a horizontal or vertical line,
+ *  you will be able to see individual circles, but if you draw 250 such
  *  points, the result will look like a line.
  *  <ul>
  *  <li> {@link #setPenRadius(double radius)}
  *  </ul>
  *  <p>
- *  For example, {@code StdDraw.setPenRadius(0.025)} makes
+ *  For example, {@code StdDraw.setPenRadius(0.01)} makes
  *  the thickness of the lines and the size of the points to be five times
- *  the 0.005 default.
+ *  the 0.002 default.
  *  To draw points with the minimum possible radius (one pixel on typical
  *  displays), set the pen radius to 0.0.
  *  <p>
@@ -213,16 +213,23 @@ import javax.swing.KeyStroke;
  *  The first method allows you to specify colors using the RGB color system.
  *  This <a href = "http://johndyer.name/lab/colorpicker/">color picker</a>
  *  is a convenient way to find a desired color.
+ *  <p>
  *  The second method allows you to specify colors using the
- *  {@link Color} data type that is discussed in Chapter 3. Until then,
- *  you can use this method with one of these predefined colors in standard drawing:
- *  {@link #BLACK}, {@link #BLUE}, {@link #CYAN}, {@link #DARK_GRAY}, {@link #GRAY},
- *  {@link #GREEN}, {@link #LIGHT_GRAY}, {@link #MAGENTA}, {@link #ORANGE},
- *  {@link #PINK}, {@link #RED}, {@link #WHITE}, {@link #YELLOW},
- *  {@link #BOOK_BLUE}, {@link #BOOK_LIGHT_BLUE}, {@link #BOOK_RED}, and
- *  {@link #PRINCETON_ORANGE}.
- *  For example, {@code StdDraw.setPenColor(StdDraw.MAGENTA)} sets the
- *  pen color to magenta.
+ *  {@link Color} data type, which is defined in Java's {@link java.awt} package.
+ *  Standard drawing defines a number of predefined colors including
+ *  {@link #BLACK}, {@link #WHITE}, {@link #RED}, {@link #GREEN},
+ *  and {@link #BLUE}.
+ *  For example, {@code StdDraw.setPenColor(StdDraw.RED)} sets the
+ *  pen color to red.
+ *  <p>
+ *  <b>Window title.</b>
+ *  By default, the standard drawing window title is "Standard Draw".
+ *  You can change the title with the following method:
+ *  <ul>
+ *  <li> {@link #setTitle(String windowTitle)}
+ *  </ul>
+ *  <p>
+ *  This sets the standard drawing window title to the specified string.
  *  <p>
  *  <b>Canvas size.</b>
  *  By default, all drawing takes places in a 512-by-512 canvas.
@@ -233,9 +240,8 @@ import javax.swing.KeyStroke;
  *  </ul>
  *  <p>
  *  This sets the canvas size to be <em>width</em>-by-<em>height</em> pixels.
- *  It also erases the current drawing and resets the coordinate system,
- *  pen radius, pen color, and font back to their default values.
- *  Ordinarly, this method is called once, at the very beginning of a program.
+ *  It also clears the current drawing using the default background color (white).
+ *  Ordinarily, this method is called only once, at the very beginning of a program.
  *  For example, {@code StdDraw.setCanvasSize(800, 800)}
  *  sets the canvas size to be 800-by-800 pixels.
  *  <p>
@@ -249,7 +255,7 @@ import javax.swing.KeyStroke;
  *  <li> {@link #setScale(double min, double max)}
  *  </ul>
  *  <p>
- *  The arguments are the coordinates of the minimum and maximum 
+ *  The arguments are the coordinates of the minimum and maximum
  *  <em>x</em>- or <em>y</em>-coordinates that will appear in the canvas.
  *  For example, if you  wish to use the default coordinate system but
  *  leave a small margin, you can call {@code StdDraw.setScale(-.05, 1.05)}.
@@ -280,10 +286,16 @@ import javax.swing.KeyStroke;
  *  <li> {@link #setFont(Font font)}
  *  </ul>
  *  <p>
- *  You use the {@link Font} data type to specify the font. This allows you to
+ *  To specify the font, you use the {@link Font} data type,
+ *  which is defined in Java's {@link java.awt} package.
+ *  This allows you to
  *  choose the face, size, and style of the font. For example, the following
  *  code fragment sets the font to Arial Bold, 60 point.
+ *  The <code>import</code> statement allows you to refer to <code>Font</code>
+ *  directly, without needing the fully qualified name <code>java.awt.Font</code>.
  *  <pre>
+ *   import java.awt.Font;
+ *   ...
  *   Font font = new Font("Arial", Font.BOLD, 60);
  *   StdDraw.setFont(font);
  *   StdDraw.text(0.5, 0.5, "Hello, World");
@@ -299,22 +311,33 @@ import javax.swing.KeyStroke;
  *  </ul>
  *  <p>
  *  These methods draw the specified image, centered at (<em>x</em>, <em>y</em>).
- *  The supported image formats are JPEG, PNG, and GIF.
+ *  The image must be in a supported file format (typically JPEG, PNG, GIF, TIFF, and BMP).
  *  The image will display at its native size, independent of the coordinate system.
  *  Optionally, you can rotate the image a specified number of degrees counterclockwise
- *  or rescale it to fit snugly inside a width-by-height bounding box.
+ *  or rescale it to fit snugly inside a bounding box.
  *  <p>
  *  <b>Saving to a file.</b>
- *  You save your image to a file using the <em>File → Save</em> menu option.
- *  You can also save a file programatically using the following method:
+ *  You can save your image to a file using the <em>File → Save</em> menu option.
+ *  You can also save a file programmatically using the following method:
  *  <ul>
  *  <li> {@link #save(String filename)}
  *  </ul>
  *  <p>
- *  The supported image formats are JPEG and PNG. The filename must have either the
- *  extension .jpg or .png.
- *  We recommend using PNG for drawing that consist solely of geometric shapes and JPEG 
- *  for drawings that contains pictures.
+ *  You can save the drawing to a file in a supported file format
+ *  (typically JPEG, PNG, GIF, TIFF, and BMP).
+ *
+ *  <p><b>File formats.</b>
+ *  The {@code StdDraw} class supports reading and writing images to any of the
+ *  file formats supported by {@link javax.imageio} (typically JPEG, PNG,
+ *  GIF, TIFF, and BMP).
+ *  The file extensions corresponding to JPEG, PNG, GIF, TIFF, and BMP,
+ *  are {@code .jpg}, {@code .png}, {@code .gif}, {@code .tif},
+ *  and {@code .bmp}, respectively.
+ *  <p>
+ *  We recommend using PNG for drawing that consist solely of geometric shapes
+ *  and JPEG for drawings that contains pictures.
+ *  The JPEG file format does not support transparent backgrounds.
+ *
  *  <p>
  *  <b>Clearing the canvas.</b>
  *  To clear the entire drawing canvas, you can use the following methods:
@@ -323,10 +346,12 @@ import javax.swing.KeyStroke;
  *  <li> {@link #clear(Color color)}
  *  </ul>
  *  <p>
- *  The first method clears the canvas to white; the second method
- *  allows you to specify a color of your choice. For example,
+ *  The first method clears the canvas to the default background color (white);
+ *  the second method allows you to specify the background color. For example,
  *  {@code StdDraw.clear(StdDraw.LIGHT_GRAY)} clears the canvas to a shade
- *  of gray.
+ *  of gray. To make the background transparent,
+ *  call {@code StdDraw.clear(StdDraw.TRANSPARENT)}.
+ *
  *  <p>
  *  <b>Computer animations and double buffering.</b>
  *  Double buffering is one of the most powerful features of standard drawing,
@@ -348,7 +373,7 @@ import javax.swing.KeyStroke;
  *  all drawing takes place on the <em>offscreen canvas</em>. The offscreen canvas
  *  is not displayed. Only when you call
  *  {@link #show()} does your drawing get copied from the offscreen canvas to
- *  the onscreen canvas, where it is displayed in the standard drawing window. You 
+ *  the onscreen canvas, where it is displayed in the standard drawing window. You
  *  can think of double buffering as collecting all of the lines, points, shapes,
  *  and text that you tell it to draw, and then drawing them all
  *  <em>simultaneously</em>, upon request.
@@ -369,19 +394,20 @@ import javax.swing.KeyStroke;
  *  <p>
  *  For example, this code fragment animates two balls moving in a circle.
  *  <pre>
- *   StdDraw.setScale(-2, +2);
+ *   StdDraw.setScale(-2.0, +2.0);
  *   StdDraw.enableDoubleBuffering();
  *
  *   for (double t = 0.0; true; t += 0.02) {
  *       double x = Math.sin(t);
  *       double y = Math.cos(t);
  *       StdDraw.clear();
- *       StdDraw.filledCircle(x, y, 0.05);
- *       StdDraw.filledCircle(-x, -y, 0.05);
+ *       StdDraw.filledCircle(x, y, 0.1);
+ *       StdDraw.filledCircle(-x, -y, 0.1);
  *       StdDraw.show();
  *       StdDraw.pause(20);
  *   }
  *  </pre>
+ *  Without double buffering, the balls would flicker as they move.
  *  <p>
  *  <b>Keyboard and mouse inputs.</b>
  *  Standard drawing has very basic support for keyboard and mouse input.
@@ -417,12 +443,13 @@ import javax.swing.KeyStroke;
  *  and font:
  *  <ul>
  *  <li> {@link #getPenColor()}
+ *  <li> {@link #getBackgroundColor()}
  *  <li> {@link #getPenRadius()}
  *  <li> {@link #getFont()}
  *  </ul>
  *  <p>
  *  These methods are useful when you want to temporarily change a
- *  control parameter and reset it back to its original value.
+ *  control parameter and, later, reset it back to its original value.
  *  <p>
  *  <b>Corner cases.</b>
  *  Here are some corner cases.
@@ -430,15 +457,15 @@ import javax.swing.KeyStroke;
  *  <li> Drawing an object outside (or partly outside) the canvas is permitted.
  *       However, only the part of the object that appears inside the canvas
  *       will be visible.
+ *  <li> Due to floating-point issues, an object drawn with an <em>x</em>- or
+ *       <em>y</em>-coordinate that is way outside the canvas (such as the line segment
+ *       from (0.5, –10^308) to (0.5, 10^308) may not be visible even in the
+ *       part of the canvas where it should be.
  *  <li> Any method that is passed a {@code null} argument will throw an
  *       {@link IllegalArgumentException}.
  *  <li> Any method that is passed a {@link Double#NaN},
  *       {@link Double#POSITIVE_INFINITY}, or {@link Double#NEGATIVE_INFINITY}
  *       argument will throw an {@link IllegalArgumentException}.
- *  <li> Due to floating-point issues, an object drawn with an <em>x</em>- or
- *       <em>y</em>-coordinate that is way outside the canvas (such as the line segment
- *       from (0.5, –10^308) to (0.5, 10^308) may not be visible even in the
- *       part of the canvas where it should be.
  *  </ul>
  *  <p>
  *  <b>Performance tricks.</b>
@@ -478,100 +505,159 @@ import javax.swing.KeyStroke;
 public final class StdDraw implements ActionListener, MouseListener, MouseMotionListener, KeyListener {
 
     /**
-     *  The color black.
+     *  The color aqua (0, 255, 255).
+     */
+    public static final Color AQUA = new Color(0, 255, 255);
+
+    /**
+     *  The color black (0, 0, 0).
      */
     public static final Color BLACK = Color.BLACK;
 
     /**
-     *  The color blue.
+     *  The color blue (0, 0, 255).
      */
     public static final Color BLUE = Color.BLUE;
 
     /**
-     *  The color cyan.
+     *  The color cyan (0, 255, 255).
      */
     public static final Color CYAN = Color.CYAN;
 
     /**
-     *  The color dark gray.
+     *  The color fuscia (255, 0, 255).
+     */
+    public static final Color FUSCIA = new Color(255, 0, 255);
+
+    /**
+     *  The color dark gray (64, 64, 64).
      */
     public static final Color DARK_GRAY = Color.DARK_GRAY;
 
     /**
-     *  The color gray.
+     *  The color gray (128, 128, 128).
      */
     public static final Color GRAY = Color.GRAY;
 
     /**
-     *  The color green.
+     *  The color green (0, 128, 0).
      */
-    public static final Color GREEN  = Color.GREEN;
+    public static final Color GREEN = new Color(0, 128, 0);
 
     /**
-     *  The color light gray.
+     *  The color light gray (192, 192, 192).
      */
     public static final Color LIGHT_GRAY = Color.LIGHT_GRAY;
 
     /**
-     *  The color magenta.
+     *  The color lime (0, 255, 0).
+     */
+    public static final Color LIME = new Color(0, 255, 0);
+
+    /**
+     *  The color magenta (255, 0, 255).
      */
     public static final Color MAGENTA = Color.MAGENTA;
 
     /**
-     *  The color orange.
+     *  The color maroon (128, 0, 0).
+     */
+    public static final Color MAROON = new Color(128, 0, 0);
+
+    /**
+     *  The color navy (0, 0, 128).
+     */
+    public static final Color NAVY = new Color(0, 0, 128);
+
+    /**
+     *  The color olive (128, 128, 0).
+     */
+    public static final Color OLIVE = new Color(128, 128, 0);
+
+    /**
+     *  The color orange (255, 200, 0).
      */
     public static final Color ORANGE = Color.ORANGE;
 
     /**
-     *  The color pink.
+     *  The color pink (255, 175, 175).
      */
     public static final Color PINK = Color.PINK;
 
     /**
-     *  The color red.
+     *  The color purple (128, 0, 128).
+     */
+    public static final Color PURPLE = new Color(128, 0, 128);
+
+    /**
+     *  The color red (255, 0, 0).
      */
     public static final Color RED = Color.RED;
 
     /**
-     *  The color white.
+     *  The color silver (192, 192, 192).
+     */
+    public static final Color SILVER = new Color(192, 192, 192);
+
+    /**
+     *  The color teal (0, 128, 128).
+     */
+    public static final Color TEAL = new Color(0, 128, 128);
+
+    /**
+     *  The color white (255, 255, 255).
      */
     public static final Color WHITE = Color.WHITE;
 
     /**
-     *  The color yellow.
+     *  The color yellow (255, 255, 0).
      */
     public static final Color YELLOW = Color.YELLOW;
 
     /**
-     * Shade of blue used in <em>Introduction to Programming in Java</em>.
+     *  A 100% transparent color, for a transparent background.
+     */
+    public static final Color TRANSPARENT = new Color(0, 0, 0, 0);
+
+    /**
+     * The shade of blue used in <em>Introduction to Programming in Java</em>.
      * It is Pantone 300U. The RGB values are approximately (9, 90, 166).
      */
     public static final Color BOOK_BLUE = new Color(9, 90, 166);
 
     /**
-     * Shade of light blue used in <em>Introduction to Programming in Java</em>.
+     * The shade of light blue used in <em>Introduction to Programming in Java</em>.
      * The RGB values are approximately (103, 198, 243).
      */
     public static final Color BOOK_LIGHT_BLUE = new Color(103, 198, 243);
 
     /**
-     * Shade of red used in <em>Algorithms, 4th edition</em>.
+     * The shade of red used in <em>Algorithms, 4th edition</em>.
      * It is Pantone 1805U. The RGB values are approximately (150, 35, 31).
      */
     public static final Color BOOK_RED = new Color(150, 35, 31);
 
     /**
-     * Shade of orange used in Princeton University's identity.
+     * The shade of orange used in Princeton University's identity.
      * It is PMS 158. The RGB values are approximately (245, 128, 37).
      */
     public static final Color PRINCETON_ORANGE = new Color(245, 128, 37);
 
     // default colors
-    private static final Color DEFAULT_PEN_COLOR   = BLACK;
-    private static final Color DEFAULT_CLEAR_COLOR = WHITE;
+    private static final Color DEFAULT_PEN_COLOR = BLACK;
+    private static final Color DEFAULT_BACKGROUND_COLOR = WHITE;
 
     // current pen color
-    private static Color penColor;
+    private static Color penColor = DEFAULT_PEN_COLOR;
+
+    // current background color
+    private static Color backgroundColor = DEFAULT_BACKGROUND_COLOR;
+
+    // default title of standard drawing window
+    private static final String DEFAULT_WINDOW_TITLE = "Standard Draw";
+
+    // current title of standard drawing window
+    private static String windowTitle = DEFAULT_WINDOW_TITLE;
 
     // default canvas size is DEFAULT_SIZE-by-DEFAULT_SIZE
     private static final int DEFAULT_SIZE = 512;
@@ -582,7 +668,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     private static final double DEFAULT_PEN_RADIUS = 0.002;
 
     // current pen radius
-    private static double penRadius;
+    private static double penRadius = DEFAULT_PEN_RADIUS;
 
     // show we draw immediately or wait until next show?
     private static boolean defer = false;
@@ -594,17 +680,21 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     private static final double DEFAULT_XMAX = 1.0;
     private static final double DEFAULT_YMIN = 0.0;
     private static final double DEFAULT_YMAX = 1.0;
-    private static double xmin, ymin, xmax, ymax;
+
+    private static double xmin = DEFAULT_XMIN;
+    private static double xmax = DEFAULT_XMAX;
+    private static double ymin = DEFAULT_YMIN;
+    private static double ymax = DEFAULT_YMAX;
 
     // for synchronization
-    private static Object mouseLock = new Object();
-    private static Object keyLock = new Object();
+    private static final Object MOUSE_LOCK = new Object();
+    private static final Object KEY_LOCK = new Object();
 
     // default font
     private static final Font DEFAULT_FONT = new Font("SansSerif", Font.PLAIN, 16);
 
     // current font
-    private static Font font;
+    private static Font font = DEFAULT_FONT;
 
     // double buffered graphics
     private static BufferedImage offscreenImage, onscreenImage;
@@ -616,16 +706,20 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     // the frame for drawing to the screen
     private static JFrame frame;
 
+    // is the JFrame visible (upon calling draw())?
+    private static boolean isJFrameVisible = true;
+
     // mouse state
     private static boolean isMousePressed = false;
     private static double mouseX = 0;
     private static double mouseY = 0;
 
     // queue of typed key characters
-    private static LinkedList<Character> keysTyped;
+    private static LinkedList<Character> keysTyped = new LinkedList<Character>();
+
 
     // set of key codes currently pressed down
-    private static TreeSet<Integer> keysDown;
+    private static TreeSet<Integer> keysDown = new TreeSet<Integer>();
 
     // singleton pattern: client can't instantiate
     private StdDraw() { }
@@ -633,14 +727,26 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
 
     // static initializer
     static {
-        init();
+        initCanvas();
+        initGUI();
+    }
+
+    /**
+     * Makes the drawing window visible or invisible.
+     *
+     * @param  isVisible if {@code true}, makes the drawing window visible,
+     *         otherwise hides the drawing window.
+     */
+    public static void setVisible(boolean isVisible) {
+        isJFrameVisible = isVisible;
+        frame.setVisible(isVisible);
     }
 
     /**
      * Sets the canvas (drawing area) to be 512-by-512 pixels.
-     * This also erases the current drawing and resets the coordinate system,
-     * pen radius, pen color, and font back to their default values.
-     * Ordinarly, this method is called once, at the very beginning
+     * This also clears the current drawing using the default background
+     * color (white).
+     * Ordinarily, this method is called once, at the very beginning
      * of a program.
      */
     public static void setCanvasSize() {
@@ -649,9 +755,9 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
 
     /**
      * Sets the canvas (drawing area) to be <em>width</em>-by-<em>height</em> pixels.
-     * This also erases the current drawing and resets the coordinate system,
-     * pen radius, pen color, and font back to their default values.
-     * Ordinarly, this method is called once, at the very beginning
+     * This also clears the current drawing using the default background
+     * color (white).
+     * Ordinarily, this method is called once, at the very beginning
      * of a program.
      *
      * @param  canvasWidth the width as a number of pixels
@@ -664,74 +770,91 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
         if (canvasHeight <= 0) throw new IllegalArgumentException("height must be positive");
         width = canvasWidth;
         height = canvasHeight;
-        init();
+        initCanvas();
+        initGUI();
     }
 
-    // init
-    private static void init() {
-        if (frame != null) frame.setVisible(false);
-        frame = new JFrame();
+    // initialize the drawing canvas
+    private static void initCanvas() {
+
+        // BufferedImage stuff
         offscreenImage = new BufferedImage(2*width, 2*height, BufferedImage.TYPE_INT_ARGB);
         onscreenImage  = new BufferedImage(2*width, 2*height, BufferedImage.TYPE_INT_ARGB);
         offscreen = offscreenImage.createGraphics();
         onscreen  = onscreenImage.createGraphics();
         offscreen.scale(2.0, 2.0);  // since we made it 2x as big
 
-        setXscale();
-        setYscale();
-        offscreen.setColor(DEFAULT_CLEAR_COLOR);
-        offscreen.fillRect(0, 0, width, height);
-        setPenColor();
-        setPenRadius();
-        setFont();
-        clear();
+        // initialize drawing window
+        offscreen.setBackground(DEFAULT_BACKGROUND_COLOR);
+        offscreen.clearRect(0, 0, width, height);
+        onscreen.setBackground(DEFAULT_BACKGROUND_COLOR);
+        onscreen.clearRect(0, 0, 2*width, 2*height);
 
-        // initialize keystroke buffers
-        keysTyped = new LinkedList<Character>();
-        keysDown = new TreeSet<Integer>();
+     	// set the pen color
+        offscreen.setColor(DEFAULT_PEN_COLOR);
 
         // add antialiasing
-        RenderingHints hints = new RenderingHints(RenderingHints.KEY_ANTIALIASING,
-                                                  RenderingHints.VALUE_ANTIALIAS_ON);
+        RenderingHints hints = new RenderingHints(null);
+        hints.put(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         hints.put(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         offscreen.addRenderingHints(hints);
+    }
 
-        // frame stuff
+    // initialize the GUI
+    private static void initGUI() {
+
+        // create the JFrame (if necessary)
+        if (frame == null) {
+            frame = new JFrame();
+            frame.addKeyListener(std);    // JLabel cannot get keyboard focus
+            frame.setFocusTraversalKeysEnabled(false);  // allow VK_TAB with isKeyPressed()
+            frame.setResizable(false);
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);            // closes all windows
+            // frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);      // closes only current window
+            frame.setTitle(windowTitle);
+            frame.setJMenuBar(createMenuBar());
+        }
+
+        // create the ImageIcon
         RetinaImageIcon icon = new RetinaImageIcon(onscreenImage);
         JLabel draw = new JLabel(icon);
-
         draw.addMouseListener(std);
         draw.addMouseMotionListener(std);
 
+        // finsh up the JFrame
         frame.setContentPane(draw);
-        frame.addKeyListener(std);    // JLabel cannot get keyboard focus
-        frame.setFocusTraversalKeysEnabled(false);  // allow VK_TAB with isKeyPressed()
-        frame.setResizable(false);
-        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);            // closes all windows
-        // frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);      // closes only current window
-        frame.setTitle("Standard Draw");
-        frame.setJMenuBar(createMenuBar());
         frame.pack();
         frame.requestFocusInWindow();
-        frame.setVisible(true);
+        frame.setVisible(false);
     }
 
-    // create the menu bar (changed to private)
+    // create the menu bar
     private static JMenuBar createMenuBar() {
         JMenuBar menuBar = new JMenuBar();
         JMenu menu = new JMenu("File");
         menuBar.add(menu);
         JMenuItem menuItem1 = new JMenuItem(" Save...   ");
         menuItem1.addActionListener(std);
-        // Java 10+: replace getMenuShortcutKeyMask() with getMenuShortcutKeyMaskEx()
+        // Java 11: use getMenuShortcutKeyMaskEx()
+        // Java 8:  use getMenuShortcutKeyMask()
         menuItem1.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S,
-                                Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()));
+                                Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
         menu.add(menuItem1);
         return menuBar;
     }
 
+    /**
+     * Closes the standard drawing window.
+     * This allows the client program to terminate instead of requiring
+     * the user to close the standard drawing window manually.
+     * Drawing after calling this method will restore the previous window state.
+     */
+    public static void close() {
+        frame.dispose();
+    }
+
    /***************************************************************************
-    *  User and screen coordinate systems.
+    *  Input validation helper methods.
     ***************************************************************************/
 
     // throw an IllegalArgumentException if x is NaN or infinite
@@ -751,22 +874,42 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     }
 
 
+   /***************************************************************************
+    *  Set the title of standard drawing window.
+    ***************************************************************************/
+
     /**
-     * Sets the <em>x</em>-scale to be the default (between 0.0 and 1.0).
+     * Sets the title of the standard drawing window to the specified string.
+     *
+     * @param  title the title
+     * @throws IllegalArgumentException if {@code title} is {@code null}
+     */
+    public static void setTitle(String title) {
+        validateNotNull(title, "title");
+        frame.setTitle(title);
+        windowTitle = title;
+    }
+
+   /***************************************************************************
+    *  User and screen coordinate systems.
+    ***************************************************************************/
+
+    /**
+     * Sets the <em>x</em>-scale to the default range (between 0.0 and 1.0).
      */
     public static void setXscale() {
         setXscale(DEFAULT_XMIN, DEFAULT_XMAX);
     }
 
     /**
-     * Sets the <em>y</em>-scale to be the default (between 0.0 and 1.0).
+     * Sets the <em>y</em>-scale to the default range (between 0.0 and 1.0).
      */
     public static void setYscale() {
         setYscale(DEFAULT_YMIN, DEFAULT_YMAX);
     }
 
     /**
-     * Sets the <em>x</em>-scale and <em>y</em>-scale to be the default
+     * Sets both the <em>x</em>-scale and <em>y</em>-scale to the default range
      * (between 0.0 and 1.0).
      */
     public static void setScale() {
@@ -787,7 +930,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
         validate(max, "max");
         double size = max - min;
         if (size == 0.0) throw new IllegalArgumentException("the min and max are the same");
-        synchronized (mouseLock) {
+        synchronized (MOUSE_LOCK) {
             xmin = min - BORDER * size;
             xmax = max + BORDER * size;
         }
@@ -806,7 +949,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
         validate(max, "max");
         double size = max - min;
         if (size == 0.0) throw new IllegalArgumentException("the min and max are the same");
-        synchronized (mouseLock) {
+        synchronized (MOUSE_LOCK) {
             ymin = min - BORDER * size;
             ymax = max + BORDER * size;
         }
@@ -825,7 +968,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
         validate(max, "max");
         double size = max - min;
         if (size == 0.0) throw new IllegalArgumentException("the min and max are the same");
-        synchronized (mouseLock) {
+        synchronized (MOUSE_LOCK) {
             xmin = min - BORDER * size;
             xmax = max + BORDER * size;
             ymin = min - BORDER * size;
@@ -843,23 +986,29 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
 
 
     /**
-     * Clears the screen to the default color (white).
+     * Clears the screen using the default background color (white).
      */
     public static void clear() {
-        clear(DEFAULT_CLEAR_COLOR);
+        clear(DEFAULT_BACKGROUND_COLOR);
     }
 
     /**
-     * Clears the screen to the specified color.
+     * Clears the screen using the specified background color.
+     * To make the background transparent, use {@code StdDraw.TRANSPARENT}.
      *
      * @param color the color to make the background
      * @throws IllegalArgumentException if {@code color} is {@code null}
      */
     public static void clear(Color color) {
         validateNotNull(color, "color");
-        offscreen.setColor(color);
-        offscreen.fillRect(0, 0, width, height);
-        offscreen.setColor(penColor);
+
+        backgroundColor = color;
+
+        offscreen.setBackground(backgroundColor);
+        offscreen.clearRect(0, 0, width, height);
+        onscreen.setBackground(backgroundColor);
+        onscreen.clearRect(0, 0, 2*width, 2*height);
+
         draw();
     }
 
@@ -912,6 +1061,15 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     }
 
     /**
+     * Returns the current background color.
+     *
+     * @return the current background color
+     */
+    public static Color getBackgroundColor() {
+        return backgroundColor;
+    }
+
+    /**
      * Sets the pen color to the default color (black).
      */
     public static void setPenColor() {
@@ -921,12 +1079,9 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     /**
      * Sets the pen color to the specified color.
      * <p>
-     * The predefined pen colors are
-     * {@code StdDraw.BLACK}, {@code StdDraw.BLUE}, {@code StdDraw.CYAN},
-     * {@code StdDraw.DARK_GRAY}, {@code StdDraw.GRAY}, {@code StdDraw.GREEN},
-     * {@code StdDraw.LIGHT_GRAY}, {@code StdDraw.MAGENTA}, {@code StdDraw.ORANGE},
-     * {@code StdDraw.PINK}, {@code StdDraw.RED}, {@code StdDraw.WHITE}, and
-     * {@code StdDraw.YELLOW}.
+     * There are a number predefined pen colors, such as
+     * {@code StdDraw.BLACK}, {@code StdDraw.WHITE}, {@code StdDraw.RED},
+     * {@code StdDraw.GREEN}, and {@code StdDraw.BLUE}.
      *
      * @param color the color to make the pen
      * @throws IllegalArgumentException if {@code color} is {@code null}
@@ -1290,7 +1445,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
 
 
     /**
-     * Draws a polygon with the vertices 
+     * Draws a polygon with the vertices
      * (<em>x</em><sub>0</sub>, <em>y</em><sub>0</sub>),
      * (<em>x</em><sub>1</sub>, <em>y</em><sub>1</sub>), ...,
      * (<em>x</em><sub><em>n</em>–1</sub>, <em>y</em><sub><em>n</em>–1</sub>).
@@ -1324,7 +1479,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     }
 
     /**
-     * Draws a filled polygon with the vertices 
+     * Draws a filled polygon with the vertices
      * (<em>x</em><sub>0</sub>, <em>y</em><sub>0</sub>),
      * (<em>x</em><sub>1</sub>, <em>y</em><sub>1</sub>), ...,
      * (<em>x</em><sub><em>n</em>–1</sub>, <em>y</em><sub><em>n</em>–1</sub>).
@@ -1369,27 +1524,30 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
         ImageIcon icon = new ImageIcon(filename);
 
         // try to read from URL
-        if ((icon == null) || (icon.getImageLoadStatus() != MediaTracker.COMPLETE)) {
+        if (icon.getImageLoadStatus() != MediaTracker.COMPLETE) {
             try {
-                URL url = new URL(filename);
-                icon = new ImageIcon(url);
+                URI uri = new URI(filename);
+                if (uri.isAbsolute()) {
+                    URL url = uri.toURL();
+                    icon = new ImageIcon(url);
+                }
             }
-            catch (MalformedURLException e) {
+            catch (MalformedURLException | URISyntaxException e) {
                 /* not a url */
             }
         }
 
         // in case file is inside a .jar (classpath relative to StdDraw)
-        if ((icon == null) || (icon.getImageLoadStatus() != MediaTracker.COMPLETE)) {
+        if (icon.getImageLoadStatus() != MediaTracker.COMPLETE) {
             URL url = StdDraw.class.getResource(filename);
             if (url != null)
                 icon = new ImageIcon(url);
         }
 
         // in case file is inside a .jar (classpath relative to root of jar)
-        if ((icon == null) || (icon.getImageLoadStatus() != MediaTracker.COMPLETE)) {
+        if (icon.getImageLoadStatus() != MediaTracker.COMPLETE) {
             URL url = StdDraw.class.getResource("/" + filename);
-            if (url == null) throw new IllegalArgumentException("image " + filename + " not found");
+            if (url == null) throw new IllegalArgumentException("could not read image: '" + filename + "'");
             icon = new ImageIcon(url);
         }
 
@@ -1412,7 +1570,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
             URL url = new URL(filename);
             BufferedImage image = ImageIO.read(url);
             return image;
-        } 
+        }
         catch (IOException e) {
             // ignore
         }
@@ -1422,7 +1580,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
             URL url = StdDraw.class.getResource(filename);
             BufferedImage image = ImageIO.read(url);
             return image;
-        } 
+        }
         catch (IOException e) {
             // ignore
         }
@@ -1432,7 +1590,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
             URL url = StdDraw.class.getResource("/" + filename);
             BufferedImage image = ImageIO.read(url);
             return image;
-        } 
+        }
         catch (IOException e) {
             // ignore
         }
@@ -1441,7 +1599,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
 */
     /**
      * Draws the specified image centered at (<em>x</em>, <em>y</em>).
-     * The supported image formats are JPEG, PNG, and GIF.
+     * The supported image formats are typically JPEG, PNG, GIF, TIFF, and BMP.
      * As an optimization, the picture is cached, so there is no performance
      * penalty for redrawing the same image multiple times (e.g., in an animation).
      * However, if you change the picture file after drawing it, subsequent
@@ -1475,7 +1633,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     /**
      * Draws the specified image centered at (<em>x</em>, <em>y</em>),
      * rotated given number of degrees.
-     * The supported image formats are JPEG, PNG, and GIF.
+     * The supported image formats are typically JPEG, PNG, GIF, TIFF, and BMP.
      *
      * @param  x the center <em>x</em>-coordinate of the image
      * @param  y the center <em>y</em>-coordinate of the image
@@ -1511,7 +1669,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     /**
      * Draws the specified image centered at (<em>x</em>, <em>y</em>),
      * rescaled to the specified bounding box.
-     * The supported image formats are JPEG, PNG, and GIF.
+     * The supported image formats are typically JPEG, PNG, GIF, TIFF, and BMP.
      *
      * @param  x the center <em>x</em>-coordinate of the image
      * @param  y the center <em>y</em>-coordinate of the image
@@ -1553,7 +1711,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     /**
      * Draws the specified image centered at (<em>x</em>, <em>y</em>), rotated
      * given number of degrees, and rescaled to the specified bounding box.
-     * The supported image formats are JPEG, PNG, and GIF.
+     * The supported image formats are typically JPEG, PNG, GIF, TIFF, and BMP.
      *
      * @param  x the center <em>x</em>-coordinate of the image
      * @param  y the center <em>y</em>-coordinate of the image
@@ -1696,6 +1854,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * Copies the offscreen buffer to the onscreen buffer, pauses for t milliseconds
      * and enables double buffering.
      * @param t number of milliseconds
+     * @throws IllegalArgumentException if {@code t} is negative
      * @deprecated replaced by {@link #enableDoubleBuffering()}, {@link #show()}, and {@link #pause(int t)}
      */
     @Deprecated
@@ -1709,6 +1868,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     /**
      * Pauses for t milliseconds. This method is intended to support computer animations.
      * @param t number of milliseconds
+     * @throws IllegalArgumentException if {@code t} is negative
      */
     public static void pause(int t) {
         validateNonnegative(t, "t");
@@ -1726,6 +1886,12 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      */
     public static void show() {
         onscreen.drawImage(offscreenImage, 0, 0, null);
+
+        // make frame visible upon first call to show()
+        if (frame.isVisible() != isJFrameVisible) {
+            frame.setVisible(isJFrameVisible);
+        }
+
         frame.repaint();
     }
 
@@ -1735,7 +1901,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     }
 
     /**
-     * Enables double buffering. All subsequent calls to 
+     * Enables double buffering. All subsequent calls to
      * drawing methods such as {@code line()}, {@code circle()},
      * and {@code square()} will be deferred until the next call
      * to show(). Useful for animations.
@@ -1745,7 +1911,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     }
 
     /**
-     * Disables double buffering. All subsequent calls to 
+     * Disables double buffering. All subsequent calls to
      * drawing methods such as {@code line()}, {@code circle()},
      * and {@code square()} will be displayed on screen when called.
      * This is the default.
@@ -1760,50 +1926,43 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     ***************************************************************************/
 
     /**
-     * Saves the drawing to using the specified filename.
-     * The supported image formats are JPEG and PNG;
-     * the filename suffix must be {@code .jpg} or {@code .png}.
+     * Saves the drawing to a file in a supported file format
+     * (typically JPEG, PNG, GIF, TIFF, and BMP).
+     * The filetype extension must be {@code .jpg}, {@code .png}, {@code .gif},
+     * {@code .bmp}, or {@code .tif}.
      *
-     * @param  filename the name of the file with one of the required suffixes
+     * @param  filename the name of the file
      * @throws IllegalArgumentException if {@code filename} is {@code null}
+     * @throws IllegalArgumentException if {@code filename} is the empty string
+     * @throws IllegalArgumentException if {@code filename} has invalid filetype extension
+     * @throws IllegalArgumentException if cannot write the file {@code filename}
      */
     public static void save(String filename) {
         validateNotNull(filename, "filename");
+        if (filename.length() == 0) {
+            throw new IllegalArgumentException("argument to save() is the empty string");
+        }
+
         File file = new File(filename);
         String suffix = filename.substring(filename.lastIndexOf('.') + 1);
-
-        // png files
-        if ("png".equalsIgnoreCase(suffix)) {
-            try {
-                ImageIO.write(onscreenImage, suffix, file);
-            }
-            catch (IOException e) {
-                e.printStackTrace();
-            }
+        if (!filename.contains(".") || suffix.length() == 0) {
+            throw new IllegalArgumentException("The filename '" + filename + "' has no filetype extension, such as .jpg or .png");
         }
 
-        // need to change from ARGB to RGB for JPEG
-        // reference: http://archives.java.sun.com/cgi-bin/wa?A2=ind0404&L=java2d-interest&D=0&P=2727
-        else if ("jpg".equalsIgnoreCase(suffix)) {
-            WritableRaster raster = onscreenImage.getRaster();
-            WritableRaster newRaster;
-            newRaster = raster.createWritableChild(0, 0, width, height, 0, 0, new int[] {0, 1, 2});
-            DirectColorModel cm = (DirectColorModel) onscreenImage.getColorModel();
-            DirectColorModel newCM = new DirectColorModel(cm.getPixelSize(),
-                                                          cm.getRedMask(),
-                                                          cm.getGreenMask(),
-                                                          cm.getBlueMask());
-            BufferedImage rgbBuffer = new BufferedImage(newCM, newRaster, false,  null);
-            try {
-                ImageIO.write(rgbBuffer, suffix, file);
-            }
-            catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
+        try {
+            // if the file format supports transparency (such as PNG or GIF)
+            if (ImageIO.write(onscreenImage, suffix, file)) return;
 
-        else {
-            System.out.println("Invalid image file type: " + suffix);
+            // if the file format does not support transparency (such as JPEG or BMP)
+            BufferedImage saveImage = new BufferedImage(2*width, 2*height, BufferedImage.TYPE_INT_RGB);
+            saveImage.createGraphics().drawImage(onscreenImage, 0, 0, Color.WHITE, null);
+            if (ImageIO.write(saveImage, suffix, file)) return;
+
+            // failed to save the file; probably wrong format
+            throw new IllegalArgumentException("The filetype '" + suffix + "' is not supported");
+        }
+        catch (IOException e) {
+            throw new IllegalArgumentException("could not write file '" + filename + "'", e);
         }
     }
 
@@ -1812,12 +1971,18 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void actionPerformed(ActionEvent e) {
+    public void actionPerformed(ActionEvent event) {
         FileDialog chooser = new FileDialog(StdDraw.frame, "Use a .png or .jpg extension", FileDialog.SAVE);
         chooser.setVisible(true);
-        String filename = chooser.getFile();
-        if (filename != null) {
-            StdDraw.save(chooser.getDirectory() + File.separator + chooser.getFile());
+        String selectedDirectory = chooser.getDirectory();
+        String selectedFilename = chooser.getFile();
+        if (selectedDirectory != null && selectedFilename != null) {
+            try {
+                StdDraw.save(selectedDirectory + selectedFilename);
+            }
+            catch (IllegalArgumentException e) {
+                System.err.println(e.getMessage());
+            }
         }
     }
 
@@ -1832,7 +1997,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * @return {@code true} if the mouse is being pressed; {@code false} otherwise
      */
     public static boolean isMousePressed() {
-        synchronized (mouseLock) {
+        synchronized (MOUSE_LOCK) {
             return isMousePressed;
         }
     }
@@ -1845,7 +2010,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      */
     @Deprecated
     public static boolean mousePressed() {
-        synchronized (mouseLock) {
+        synchronized (MOUSE_LOCK) {
             return isMousePressed;
         }
     }
@@ -1856,7 +2021,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * @return the <em>x</em>-coordinate of the mouse
      */
     public static double mouseX() {
-        synchronized (mouseLock) {
+        synchronized (MOUSE_LOCK) {
             return mouseX;
         }
     }
@@ -1867,7 +2032,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * @return <em>y</em>-coordinate of the mouse
      */
     public static double mouseY() {
-        synchronized (mouseLock) {
+        synchronized (MOUSE_LOCK) {
             return mouseY;
         }
     }
@@ -1877,7 +2042,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void mouseClicked(MouseEvent e) {
+    public void mouseClicked(MouseEvent event) {
         // this body is intentionally left empty
     }
 
@@ -1885,7 +2050,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void mouseEntered(MouseEvent e) {
+    public void mouseEntered(MouseEvent event) {
         // this body is intentionally left empty
     }
 
@@ -1893,7 +2058,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void mouseExited(MouseEvent e) {
+    public void mouseExited(MouseEvent event) {
         // this body is intentionally left empty
     }
 
@@ -1901,10 +2066,10 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void mousePressed(MouseEvent e) {
-        synchronized (mouseLock) {
-            mouseX = StdDraw.userX(e.getX());
-            mouseY = StdDraw.userY(e.getY());
+    public void mousePressed(MouseEvent event) {
+        synchronized (MOUSE_LOCK) {
+            mouseX = StdDraw.userX(event.getX());
+            mouseY = StdDraw.userY(event.getY());
             isMousePressed = true;
         }
     }
@@ -1913,8 +2078,8 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void mouseReleased(MouseEvent e) {
-        synchronized (mouseLock) {
+    public void mouseReleased(MouseEvent event) {
+        synchronized (MOUSE_LOCK) {
             isMousePressed = false;
         }
     }
@@ -1923,10 +2088,10 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void mouseDragged(MouseEvent e)  {
-        synchronized (mouseLock) {
-            mouseX = StdDraw.userX(e.getX());
-            mouseY = StdDraw.userY(e.getY());
+    public void mouseDragged(MouseEvent event)  {
+        synchronized (MOUSE_LOCK) {
+            mouseX = StdDraw.userX(event.getX());
+            mouseY = StdDraw.userY(event.getY());
         }
     }
 
@@ -1934,10 +2099,10 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void mouseMoved(MouseEvent e) {
-        synchronized (mouseLock) {
-            mouseX = StdDraw.userX(e.getX());
-            mouseY = StdDraw.userY(e.getY());
+    public void mouseMoved(MouseEvent event) {
+        synchronized (MOUSE_LOCK) {
+            mouseX = StdDraw.userX(event.getX());
+            mouseY = StdDraw.userY(event.getY());
         }
     }
 
@@ -1953,7 +2118,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      *         by {@link #nextKeyTyped()}; {@code false} otherwise
      */
     public static boolean hasNextKeyTyped() {
-        synchronized (keyLock) {
+        synchronized (KEY_LOCK) {
             return !keysTyped.isEmpty();
         }
     }
@@ -1971,7 +2136,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * @throws NoSuchElementException if there is no remaining key
      */
     public static char nextKeyTyped() {
-        synchronized (keyLock) {
+        synchronized (KEY_LOCK) {
             if (keysTyped.isEmpty()) {
                 throw new NoSuchElementException("your program has already processed all keystrokes");
             }
@@ -1993,7 +2158,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      *         {@code false} otherwise
      */
     public static boolean isKeyPressed(int keycode) {
-        synchronized (keyLock) {
+        synchronized (KEY_LOCK) {
             return keysDown.contains(keycode);
         }
     }
@@ -2003,9 +2168,9 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void keyTyped(KeyEvent e) {
-        synchronized (keyLock) {
-            keysTyped.addFirst(e.getKeyChar());
+    public void keyTyped(KeyEvent event) {
+        synchronized (KEY_LOCK) {
+            keysTyped.addFirst(event.getKeyChar());
         }
     }
 
@@ -2013,9 +2178,9 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void keyPressed(KeyEvent e) {
-        synchronized (keyLock) {
-            keysDown.add(e.getKeyCode());
+    public void keyPressed(KeyEvent event) {
+        synchronized (KEY_LOCK) {
+            keysDown.add(event.getKeyCode());
         }
     }
 
@@ -2023,9 +2188,9 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
      * This method cannot be called directly.
      */
     @Override
-    public void keyReleased(KeyEvent e) {
-        synchronized (keyLock) {
-            keysDown.remove(e.getKeyCode());
+    public void keyReleased(KeyEvent event) {
+        synchronized (KEY_LOCK) {
+            keysDown.remove(event.getKeyCode());
         }
     }
 
@@ -2035,7 +2200,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
     ***************************************************************************/
 
     private static class RetinaImageIcon extends ImageIcon {
-    
+
         public RetinaImageIcon(Image image) {
             super(image);
         }
@@ -2045,7 +2210,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
         }
 
         /**
-         * Gets the height of the icon.
+         * Returns the height of the icon.
          *
          * @return the height in pixels of this icon
          */
@@ -2096,7 +2261,7 @@ public final class StdDraw implements ActionListener, MouseListener, MouseMotion
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

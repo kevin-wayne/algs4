@@ -29,7 +29,7 @@
 package edu.princeton.cs.algs4;
 
 /**
- *  The {@code Topological} class represents a data type for 
+ *  The {@code Topological} class represents a data type for
  *  determining a topological order of a <em>directed acyclic graph</em> (DAG).
  *  A digraph has a topological order if and only if it is a DAG.
  *  The <em>hasOrder</em> operation determines whether the digraph has
@@ -46,7 +46,7 @@ package edu.princeton.cs.algs4;
  *  See {@link DirectedCycle}, {@link DirectedCycleX}, and
  *  {@link EdgeWeightedDirectedCycle} for computing a directed cycle
  *  if the digraph is not a DAG.
- *  See {@link TopologicalX} for a nonrecursive queue-based algorithm
+ *  See {@link TopologicalX} for a nonrecursive, queue-based algorithm
  *  for computing a topological order of a DAG.
  *  <p>
  *  For additional documentation,
@@ -61,16 +61,16 @@ public class Topological {
     private int[] rank;               // rank[v] = rank of vertex v in order
 
     /**
-     * Determines whether the digraph {@code G} has a topological order and, if so,
+     * Determines whether the {@code digraph} has a topological order and, if so,
      * finds such a topological order.
-     * @param G the digraph
+     * @param digraph the digraph
      */
-    public Topological(Digraph G) {
-        DirectedCycle finder = new DirectedCycle(G);
+    public Topological(Digraph digraph) {
+        DirectedCycle finder = new DirectedCycle(digraph);
         if (!finder.hasCycle()) {
-            DepthFirstOrder dfs = new DepthFirstOrder(G);
+            DepthFirstOrder dfs = new DepthFirstOrder(digraph);
             order = dfs.reversePost();
-            rank = new int[G.V()];
+            rank = new int[digraph.V()];
             int i = 0;
             for (int v : order)
                 rank[v] = i++;
@@ -78,22 +78,22 @@ public class Topological {
     }
 
     /**
-     * Determines whether the edge-weighted digraph {@code G} has a topological
+     * Determines whether the edge-weighted digraph {@code digraph} has a topological
      * order and, if so, finds such an order.
-     * @param G the edge-weighted digraph
+     * @param digraph the edge-weighted digraph
      */
-    public Topological(EdgeWeightedDigraph G) {
-        EdgeWeightedDirectedCycle finder = new EdgeWeightedDirectedCycle(G);
+    public Topological(EdgeWeightedDigraph digraph) {
+        EdgeWeightedDirectedCycle finder = new EdgeWeightedDirectedCycle(digraph);
         if (!finder.hasCycle()) {
-            DepthFirstOrder dfs = new DepthFirstOrder(G);
+            DepthFirstOrder dfs = new DepthFirstOrder(digraph);
             order = dfs.reversePost();
         }
     }
 
     /**
-     * Returns a topological order if the digraph has a topologial order,
+     * Returns a topological order if the digraph has a topological order,
      * and {@code null} otherwise.
-     * @return a topological order of the vertices (as an interable) if the
+     * @return a topological order of the vertices (as an iterable) if the
      *    digraph has a topological order (or equivalently, if the digraph is a DAG),
      *    and {@code null} otherwise
      */
@@ -122,7 +122,7 @@ public class Topological {
     }
 
     /**
-     * The the rank of vertex {@code v} in the topological order;
+     * The rank of vertex {@code v} in the topological order;
      * -1 if the digraph is not a DAG
      *
      * @param v the vertex
@@ -161,7 +161,7 @@ public class Topological {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

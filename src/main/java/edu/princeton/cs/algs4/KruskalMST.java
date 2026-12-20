@@ -9,7 +9,7 @@
  *
  *  Compute a minimum spanning forest using Kruskal's algorithm.
  *
- *  %  java KruskalMST tinyEWG.txt 
+ *  %  java KruskalMST tinyEWG.txt
  *  0-7 0.16000
  *  2-3 0.17000
  *  1-7 0.19000
@@ -44,11 +44,11 @@ import java.util.Arrays;
  *  The edge weights can be positive, zero, or negative and need not
  *  be distinct. If the graph is not connected, it computes a <em>minimum
  *  spanning forest</em>, which is the union of minimum spanning trees
- *  in each connected component. The {@code weight()} method returns the 
+ *  in each connected component. The {@code weight()} method returns the
  *  weight of a minimum spanning tree and the {@code edges()} method
  *  returns its edges.
  *  <p>
- *  This implementation uses <em>Krusal's algorithm</em> and the
+ *  This implementation uses <em>Kruskal's algorithm</em> and the
  *  union-find data type.
  *  The constructor takes &Theta;(<em>E</em> log <em>E</em>) time in
  *  the worst case.
@@ -71,28 +71,28 @@ import java.util.Arrays;
  *  @author Kevin Wayne
  */
 public class KruskalMST {
-    private static final double FLOATING_POINT_EPSILON = 1E-12;
+    private static final double FLOATING_POINT_EPSILON = 1.0E-12;
 
     private double weight;                        // weight of MST
     private Queue<Edge> mst = new Queue<Edge>();  // edges in MST
 
     /**
      * Compute a minimum spanning tree (or forest) of an edge-weighted graph.
-     * @param G the edge-weighted graph
+     * @param graph the edge-weighted graph
      */
-    public KruskalMST(EdgeWeightedGraph G) {
+    public KruskalMST(EdgeWeightedGraph graph) {
 
         // create array of edges, sorted by weight
-        Edge[] edges = new Edge[G.E()];
+        Edge[] edges = new Edge[graph.E()];
         int t = 0;
-        for (Edge e: G.edges()) {
+        for (Edge e: graph.edges()) {
             edges[t++] = e;
         }
         Arrays.sort(edges);
 
         // run greedy algorithm
-        UF uf = new UF(G.V());
-        for (int i = 0; i < G.E() && mst.size() < G.V() - 1; i++) {
+        UF uf = new UF(graph.V());
+        for (int i = 0; i < graph.E() && mst.size() < graph.V() - 1; i++) {
             Edge e = edges[i];
             int v = e.either();
             int w = e.other(v);
@@ -106,7 +106,7 @@ public class KruskalMST {
         }
 
         // check optimality conditions
-        assert check(G);
+        assert check(graph);
     }
 
     /**
@@ -125,9 +125,9 @@ public class KruskalMST {
     public double weight() {
         return weight;
     }
-    
+
     // check optimality conditions (takes time proportional to E V lg* V)
-    private boolean check(EdgeWeightedGraph G) {
+    private boolean check(EdgeWeightedGraph graph) {
 
         // check total weight
         double total = 0.0;
@@ -140,7 +140,7 @@ public class KruskalMST {
         }
 
         // check that it is acyclic
-        UF uf = new UF(G.V());
+        UF uf = new UF(graph.V());
         for (Edge e : edges()) {
             int v = e.either(), w = e.other(v);
             if (uf.find(v) == uf.find(w)) {
@@ -151,7 +151,7 @@ public class KruskalMST {
         }
 
         // check that it is a spanning forest
-        for (Edge e : G.edges()) {
+        for (Edge e : graph.edges()) {
             int v = e.either(), w = e.other(v);
             if (uf.find(v) != uf.find(w)) {
                 System.err.println("Not a spanning forest");
@@ -163,14 +163,14 @@ public class KruskalMST {
         for (Edge e : edges()) {
 
             // all edges in MST except e
-            uf = new UF(G.V());
+            uf = new UF(graph.V());
             for (Edge f : mst) {
                 int x = f.either(), y = f.other(x);
                 if (f != e) uf.union(x, y);
             }
-            
+
             // check that e is min weight edge in crossing cut
-            for (Edge f : G.edges()) {
+            for (Edge f : graph.edges()) {
                 int x = f.either(), y = f.other(x);
                 if (uf.find(x) != uf.find(y)) {
                     if (f.weight() < e.weight()) {
@@ -205,7 +205,7 @@ public class KruskalMST {
 
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

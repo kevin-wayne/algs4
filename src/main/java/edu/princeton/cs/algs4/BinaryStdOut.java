@@ -17,8 +17,8 @@ import java.io.BufferedOutputStream;
 import java.io.IOException;
 
 /**
- *  <i>Binary standard output</i>. This class provides methods for converting
- *  primtive type variables ({@code boolean}, {@code byte}, {@code char},
+ *  The <code>BinaryStdOut</code> class provides static methods for converting
+ *  primitive type variables ({@code boolean}, {@code byte}, {@code char},
  *  {@code int}, {@code long}, {@code float}, and {@code double})
  *  to sequences of bits and writing them to standard output.
  *  Uses big-endian (most-significant byte first).
@@ -26,7 +26,7 @@ import java.io.IOException;
  *  The client must {@code flush()} the output stream when finished writing bits.
  *  <p>
  *  The client should not intermix calls to {@code BinaryStdOut} with calls
- *  to {@code StdOut} or {@code System.out}; otherwise unexpected behavior 
+ *  to {@code StdOut} or {@code System.out}; otherwise unexpected behavior
  *  will result.
  *
  *  @author Robert Sedgewick
@@ -62,7 +62,7 @@ public final class BinaryStdOut {
         // if buffer is full (8 bits), write out as a single byte
         n++;
         if (n == 8) clearBuffer();
-    } 
+    }
 
    /**
      * Writes the 8-bit byte to standard output.
@@ -142,7 +142,7 @@ public final class BinaryStdOut {
      */
     public static void write(boolean x) {
         writeBit(x);
-    } 
+    }
 
    /**
      * Writes the 8-bit byte to standard output.
@@ -230,7 +230,7 @@ public final class BinaryStdOut {
    /**
      * Writes the 8-bit char to standard output.
      * @param x the {@code char} to write.
-     * @throws IllegalArgumentException if {@code x} is not betwen 0 and 255.
+     * @throws IllegalArgumentException if {@code x} is not between 0 and 255.
      */
     public static void write(char x) {
         if (x < 0 || x >= 256) throw new IllegalArgumentException("Illegal 8-bit char = " + x);
@@ -271,7 +271,7 @@ public final class BinaryStdOut {
    /**
      * Writes the string of <em>r</em>-bit characters to standard output.
      * @param s the {@code String} to write.
-     * @param r the number of relevants bits in each character.
+     * @param r the number of relevant bits in each character.
      * @throws IllegalArgumentException if r is not between 1 and 16.
      * @throws IllegalArgumentException if any character in the string is not
      * between 0 and 2<sup>r</sup> - 1.
@@ -299,7 +299,7 @@ public final class BinaryStdOut {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

@@ -6,35 +6,35 @@
  *                https://algs4.cs.princeton.edu/42digraph/mediumDG.txt
  *                https://algs4.cs.princeton.edu/42digraph/largeDG.txt
  *
- *  Compute the strongly-connected components of a digraph using 
+ *  Compute the strongly-connected components of a digraph using
  *  Gabow's algorithm (aka Cheriyan-Mehlhorn algorithm).
  *
  *  Runs in O(E + V) time.
  *
  *  % java GabowSCC tinyDG.txt
  *  5 components
- *  1 
+ *  1
  *  0 2 3 4 5
  *  9 10 11 12
  *  6 8
- *  7 
+ *  7
  *
  ******************************************************************************/
 
 package edu.princeton.cs.algs4;
 /**
- *  The {@code GabowSCC} class represents a data type for 
+ *  The {@code GabowSCC} class represents a data type for
  *  determining the strong components in a digraph.
  *  The <em>id</em> operation determines in which strong component
  *  a given vertex lies; the <em>areStronglyConnected</em> operation
  *  determines whether two vertices are in the same strong component;
  *  and the <em>count</em> operation determines the number of strong
  *  components.
-
- *  The <em>component identifier</em> of a component is one of the
- *  vertices in the strong component: two vertices have the same component
- *  identifier if and only if they are in the same strong component.
-
+ *  <p>
+ *  The <em>component identifier</em> of a vertex is an integer between
+ *  0 and <em>k</em>–1, where <em>k</em> is the number of strong components.
+ *  Two vertices have the same component identifier if and only if they
+ *  are in the same strong component.
  *  <p>
  *  This implementation uses the Gabow's algorithm.
  *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time,
@@ -64,33 +64,33 @@ public class GabowSCC {
 
 
     /**
-     * Computes the strong components of the digraph {@code G}.
-     * @param G the digraph
+     * Computes the strong components in a digraph.
+     * @param digraph the digraph
      */
-    public GabowSCC(Digraph G) {
-        marked = new boolean[G.V()];
+    public GabowSCC(Digraph digraph) {
+        marked = new boolean[digraph.V()];
         stack1 = new Stack<Integer>();
         stack2 = new Stack<Integer>();
-        id = new int[G.V()]; 
-        preorder = new int[G.V()];
-        for (int v = 0; v < G.V(); v++)
+        id = new int[digraph.V()];
+        preorder = new int[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++)
             id[v] = -1;
 
-        for (int v = 0; v < G.V(); v++) {
-            if (!marked[v]) dfs(G, v);
+        for (int v = 0; v < digraph.V(); v++) {
+            if (!marked[v]) dfs(digraph, v);
         }
 
         // check that id[] gives strong components
-        assert check(G);
+        assert check(digraph);
     }
 
-    private void dfs(Digraph G, int v) { 
+    private void dfs(Digraph digraph, int v) {
         marked[v] = true;
         preorder[v] = pre++;
         stack1.push(v);
         stack2.push(v);
-        for (int w : G.adj(v)) {
-            if (!marked[w]) dfs(G, w);
+        for (int w : digraph.adj(v)) {
+            if (!marked[w]) dfs(digraph, w);
             else if (id[w] == -1) {
                 while (preorder[stack2.peek()] > preorder[w])
                     stack2.pop();
@@ -144,10 +144,10 @@ public class GabowSCC {
     }
 
     // does the id[] array contain the strongly connected components?
-    private boolean check(Digraph G) {
-        TransitiveClosure tc = new TransitiveClosure(G);
-        for (int v = 0; v < G.V(); v++) {
-            for (int w = 0; w < G.V(); w++) {
+    private boolean check(Digraph digraph) {
+        TransitiveClosure tc = new TransitiveClosure(digraph);
+        for (int v = 0; v < digraph.V(); v++) {
+            for (int w = 0; w < digraph.V(); w++) {
                 if (stronglyConnected(v, w) != (tc.reachable(v, w) && tc.reachable(w, v)))
                     return false;
             }
@@ -169,8 +169,8 @@ public class GabowSCC {
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        Digraph G = new Digraph(in);
-        GabowSCC scc = new GabowSCC(G);
+        Digraph digraph = new Digraph(in);
+        GabowSCC scc = new GabowSCC(digraph);
 
         // number of connected components
         int m = scc.count();
@@ -181,7 +181,7 @@ public class GabowSCC {
         for (int i = 0; i < m; i++) {
             components[i] = new Queue<Integer>();
         }
-        for (int v = 0; v < G.V(); v++) {
+        for (int v = 0; v < digraph.V(); v++) {
             components[scc.id(v)].enqueue(v);
         }
 
@@ -198,7 +198,7 @@ public class GabowSCC {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

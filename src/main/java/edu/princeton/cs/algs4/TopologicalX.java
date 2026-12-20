@@ -11,7 +11,7 @@
 package edu.princeton.cs.algs4;
 
 /**
- *  The {@code TopologicalX} class represents a data type for 
+ *  The {@code TopologicalX} class represents a data type for
  *  determining a topological order of a <em>directed acyclic graph</em> (DAG).
  *  A digraph has a topological order if and only if it is a DAG.
  *  The <em>hasOrder</em> operation determines whether the digraph has
@@ -39,77 +39,77 @@ package edu.princeton.cs.algs4;
  */
 public class TopologicalX {
     private Queue<Integer> order;     // vertices in topological order
-    private int[] ranks;              // ranks[v] = order where vertex v appers in order
+    private int[] ranks;              // ranks[v] = order where vertex v appears in order
 
     /**
-     * Determines whether the digraph {@code G} has a topological order and, if so,
+     * Determines whether {@code digraph} has a topological order and, if so,
      * finds such a topological order.
-     * @param G the digraph
+     * @param digraph the digraph
      */
-    public TopologicalX(Digraph G) {
+    public TopologicalX(Digraph digraph) {
 
         // indegrees of remaining vertices
-        int[] indegree = new int[G.V()];
-        for (int v = 0; v < G.V(); v++) {
-            indegree[v] = G.indegree(v);
+        int[] indegree = new int[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++) {
+            indegree[v] = digraph.indegree(v);
         }
 
-        // initialize 
-        ranks = new int[G.V()]; 
+        // initialize
+        ranks = new int[digraph.V()];
         order = new Queue<Integer>();
         int count = 0;
 
         // initialize queue to contain all vertices with indegree = 0
         Queue<Integer> queue = new Queue<Integer>();
-        for (int v = 0; v < G.V(); v++)
+        for (int v = 0; v < digraph.V(); v++)
             if (indegree[v] == 0) queue.enqueue(v);
 
         while (!queue.isEmpty()) {
             int v = queue.dequeue();
             order.enqueue(v);
             ranks[v] = count++;
-            for (int w : G.adj(v)) {
+            for (int w : digraph.adj(v)) {
                 indegree[w]--;
                 if (indegree[w] == 0) queue.enqueue(w);
             }
         }
 
         // there is a directed cycle in subgraph of vertices with indegree >= 1.
-        if (count != G.V()) {
+        if (count != digraph.V()) {
             order = null;
         }
 
-        assert check(G);
+        assert check(digraph);
     }
 
     /**
-     * Determines whether the edge-weighted digraph {@code G} has a
+     * Determines whether the edge-weighted {@code digraph} has a
      * topological order and, if so, finds such a topological order.
-     * @param G the digraph
+     * @param digraph the digraph
      */
-    public TopologicalX(EdgeWeightedDigraph G) {
+    public TopologicalX(EdgeWeightedDigraph digraph) {
 
         // indegrees of remaining vertices
-        int[] indegree = new int[G.V()];
-        for (int v = 0; v < G.V(); v++) {
-            indegree[v] = G.indegree(v);
+        int[] indegree = new int[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++) {
+            indegree[v] = digraph.indegree(v);
         }
 
-        // initialize 
-        ranks = new int[G.V()]; 
+        // initialize
+        ranks = new int[digraph.V()];
         order = new Queue<Integer>();
         int count = 0;
 
         // initialize queue to contain all vertices with indegree = 0
         Queue<Integer> queue = new Queue<Integer>();
-        for (int v = 0; v < G.V(); v++)
+        for (int v = 0; v < digraph.V(); v++)
             if (indegree[v] == 0) queue.enqueue(v);
 
         while (!queue.isEmpty()) {
             int v = queue.dequeue();
             order.enqueue(v);
             ranks[v] = count++;
-            for (DirectedEdge e : G.adj(v)) {
+            for (DirectedEdge e : digraph.adj(v)) {
                 int w = e.to();
                 indegree[w]--;
                 if (indegree[w] == 0) queue.enqueue(w);
@@ -117,17 +117,17 @@ public class TopologicalX {
         }
 
         // there is a directed cycle in subgraph of vertices with indegree >= 1.
-        if (count != G.V()) {
+        if (count != digraph.V()) {
             order = null;
         }
 
-        assert check(G);
+        assert check(digraph);
     }
 
     /**
-     * Returns a topological order if the digraph has a topologial order,
+     * Returns a topological order if the digraph has a topological order,
      * and {@code null} otherwise.
-     * @return a topological order of the vertices (as an interable) if the
+     * @return a topological order of the vertices (as an iterable) if the
      *    digraph has a topological order (or equivalently, if the digraph is a DAG),
      *    and {@code null} otherwise
      */
@@ -145,7 +145,7 @@ public class TopologicalX {
     }
 
     /**
-     * The the rank of vertex {@code v} in the topological order;
+     * The rank of vertex {@code v} in the topological order;
      * -1 if the digraph is not a DAG
      *
      * @param v vertex
@@ -160,16 +160,16 @@ public class TopologicalX {
     }
 
     // certify that digraph is acyclic
-    private boolean check(Digraph G) {
+    private boolean check(Digraph digraph) {
 
         // digraph is acyclic
         if (hasOrder()) {
             // check that ranks are a permutation of 0 to V-1
-            boolean[] found = new boolean[G.V()];
-            for (int i = 0; i < G.V(); i++) {
+            boolean[] found = new boolean[digraph.V()];
+            for (int i = 0; i < digraph.V(); i++) {
                 found[rank(i)] = true;
             }
-            for (int i = 0; i < G.V(); i++) {
+            for (int i = 0; i < digraph.V(); i++) {
                 if (!found[i]) {
                     System.err.println("No vertex with rank " + i);
                     return false;
@@ -177,8 +177,8 @@ public class TopologicalX {
             }
 
             // check that ranks provide a valid topological order
-            for (int v = 0; v < G.V(); v++) {
-                for (int w : G.adj(v)) {
+            for (int v = 0; v < digraph.V(); v++) {
+                for (int w : digraph.adj(v)) {
                     if (rank(v) > rank(w)) {
                         System.err.printf("%d-%d: rank(%d) = %d, rank(%d) = %d\n",
                                           v, w, v, rank(v), w, rank(w));
@@ -203,16 +203,16 @@ public class TopologicalX {
     }
 
     // certify that digraph is acyclic
-    private boolean check(EdgeWeightedDigraph G) {
+    private boolean check(EdgeWeightedDigraph digraph) {
 
         // digraph is acyclic
         if (hasOrder()) {
             // check that ranks are a permutation of 0 to V-1
-            boolean[] found = new boolean[G.V()];
-            for (int i = 0; i < G.V(); i++) {
+            boolean[] found = new boolean[digraph.V()];
+            for (int i = 0; i < digraph.V(); i++) {
                 found[rank(i)] = true;
             }
-            for (int i = 0; i < G.V(); i++) {
+            for (int i = 0; i < digraph.V(); i++) {
                 if (!found[i]) {
                     System.err.println("No vertex with rank " + i);
                     return false;
@@ -220,8 +220,8 @@ public class TopologicalX {
             }
 
             // check that ranks provide a valid topological order
-            for (int v = 0; v < G.V(); v++) {
-                for (DirectedEdge e : G.adj(v)) {
+            for (int v = 0; v < digraph.V(); v++) {
+                for (DirectedEdge e : digraph.adj(v)) {
                     int w = e.to();
                     if (rank(v) > rank(w)) {
                         System.err.printf("%d-%d: rank(%d) = %d, rank(%d) = %d\n",
@@ -265,33 +265,33 @@ public class TopologicalX {
         int E = Integer.parseInt(args[1]);
         int F = Integer.parseInt(args[2]);
 
-        Digraph G1 = DigraphGenerator.dag(V, E);
+        Digraph digraph1 = DigraphGenerator.dag(V, E);
 
         // corresponding edge-weighted digraph
-        EdgeWeightedDigraph G2 = new EdgeWeightedDigraph(V);
-        for (int v = 0; v < G1.V(); v++)
-            for (int w : G1.adj(v))
-                G2.addEdge(new DirectedEdge(v, w, 0.0));
+        EdgeWeightedDigraph digraph2 = new EdgeWeightedDigraph(V);
+        for (int v = 0; v < digraph1.V(); v++)
+            for (int w : digraph1.adj(v))
+                digraph2.addEdge(new DirectedEdge(v, w, 0.0));
 
         // add F extra edges
         for (int i = 0; i < F; i++) {
-            int v = StdRandom.uniform(V);
-            int w = StdRandom.uniform(V);
-            G1.addEdge(v, w);
-            G2.addEdge(new DirectedEdge(v, w, 0.0));
+            int v = StdRandom.uniformInt(V);
+            int w = StdRandom.uniformInt(V);
+            digraph1.addEdge(v, w);
+            digraph2.addEdge(new DirectedEdge(v, w, 0.0));
         }
 
-        StdOut.println(G1);
+        StdOut.println(digraph1);
         StdOut.println();
-        StdOut.println(G2);
+        StdOut.println(digraph2);
 
         // find a directed cycle
-        TopologicalX topological1 = new TopologicalX(G1);
+        TopologicalX topological1 = new TopologicalX(digraph1);
         if (!topological1.hasOrder()) {
             StdOut.println("Not a DAG");
         }
 
-        // or give topologial sort
+        // or give topological sort
         else {
             StdOut.print("Topological order: ");
             for (int v : topological1.order()) {
@@ -301,12 +301,12 @@ public class TopologicalX {
         }
 
         // find a directed cycle
-        TopologicalX topological2 = new TopologicalX(G2);
+        TopologicalX topological2 = new TopologicalX(digraph2);
         if (!topological2.hasOrder()) {
             StdOut.println("Not a DAG");
         }
 
-        // or give topologial sort
+        // or give topological sort
         else {
             StdOut.print("Topological order: ");
             for (int v : topological2.order()) {
@@ -319,7 +319,7 @@ public class TopologicalX {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

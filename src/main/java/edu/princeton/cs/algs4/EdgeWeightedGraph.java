@@ -9,14 +9,14 @@
  *  An edge-weighted undirected graph, implemented using adjacency lists.
  *  Parallel edges and self-loops are permitted.
  *
- *  % java EdgeWeightedGraph tinyEWG.txt 
+ *  % java EdgeWeightedGraph tinyEWG.txt
  *  8 16
- *  0: 6-0 0.58000  0-2 0.26000  0-4 0.38000  0-7 0.16000  
- *  1: 1-3 0.29000  1-2 0.36000  1-7 0.19000  1-5 0.32000  
- *  2: 6-2 0.40000  2-7 0.34000  1-2 0.36000  0-2 0.26000  2-3 0.17000  
- *  3: 3-6 0.52000  1-3 0.29000  2-3 0.17000  
- *  4: 6-4 0.93000  0-4 0.38000  4-7 0.37000  4-5 0.35000  
- *  5: 1-5 0.32000  5-7 0.28000  4-5 0.35000  
+ *  0: 6-0 0.58000  0-2 0.26000  0-4 0.38000  0-7 0.16000
+ *  1: 1-3 0.29000  1-2 0.36000  1-7 0.19000  1-5 0.32000
+ *  2: 6-2 0.40000  2-7 0.34000  1-2 0.36000  0-2 0.26000  2-3 0.17000
+ *  3: 3-6 0.52000  1-3 0.29000  2-3 0.17000
+ *  4: 6-4 0.93000  0-4 0.38000  4-7 0.37000  4-5 0.35000
+ *  5: 1-5 0.32000  5-7 0.28000  4-5 0.35000
  *  6: 6-4 0.93000  6-0 0.58000  3-6 0.52000  6-2 0.40000
  *  7: 2-7 0.34000  1-7 0.19000  0-7 0.16000  5-7 0.28000  4-7 0.37000
  *
@@ -31,7 +31,7 @@ import java.util.NoSuchElementException;
  *  graph of vertices named 0 through <em>V</em> – 1, where each
  *  undirected edge is of type {@link Edge} and has a real-valued weight.
  *  It supports the following two primary operations: add an edge to the graph,
- *  iterate over all of the edges incident to a vertex. It also provides
+ *  iterate over all of the edges incident with a vertex. It also provides
  *  methods for returning the degree of a vertex, the number of vertices
  *  <em>V</em> in the graph, and the number of edges <em>E</em> in the graph.
  *  Parallel edges and self-loops are permitted.
@@ -47,9 +47,9 @@ import java.util.NoSuchElementException;
  *  the edges returned by {@link #adj(int)} takes time proportional
  *  to the degree of the vertex.)
  *  Constructing an empty edge-weighted graph with <em>V</em> vertices takes
- *  &Theta;(<em>V</em>) time; constructing a edge-weighted graph with
+ *  &Theta;(<em>V</em>) time; constructing an edge-weighted graph with
  *  <em>E</em> edges and <em>V</em> vertices takes
- *  &Theta;(<em>E</em> + <em>V</em>) time. 
+ *  &Theta;(<em>E</em> + <em>V</em>) time.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/43mst">Section 4.3</a> of
@@ -64,7 +64,7 @@ public class EdgeWeightedGraph {
     private final int V;
     private int E;
     private Bag<Edge>[] adj;
-    
+
     /**
      * Initializes an empty edge-weighted graph with {@code V} vertices and 0 edges.
      *
@@ -93,15 +93,15 @@ public class EdgeWeightedGraph {
         this(V);
         if (E < 0) throw new IllegalArgumentException("Number of edges must be non-negative");
         for (int i = 0; i < E; i++) {
-            int v = StdRandom.uniform(V);
-            int w = StdRandom.uniform(V);
-            double weight = Math.round(100 * StdRandom.uniform()) / 100.0;
+            int v = StdRandom.uniformInt(V);
+            int w = StdRandom.uniformInt(V);
+            double weight = 0.01 * StdRandom.uniformInt(0, 100);
             Edge e = new Edge(v, w, weight);
             addEdge(e);
         }
     }
 
-    /**  
+    /**
      * Initializes an edge-weighted graph from an input stream.
      * The format is the number of vertices <em>V</em>,
      * followed by the number of edges <em>E</em>,
@@ -134,7 +134,7 @@ public class EdgeWeightedGraph {
                 Edge e = new Edge(v, w, weight);
                 addEdge(e);
             }
-        }   
+        }
         catch (NoSuchElementException e) {
             throw new IllegalArgumentException("invalid input format in EdgeWeightedGraph constructor", e);
         }
@@ -203,10 +203,10 @@ public class EdgeWeightedGraph {
     }
 
     /**
-     * Returns the edges incident on vertex {@code v}.
+     * Returns the edges incident with vertex {@code v}.
      *
      * @param  v the vertex
-     * @return the edges incident on vertex {@code v} as an Iterable
+     * @return the edges incident with vertex {@code v} as an Iterable
      * @throws IllegalArgumentException unless {@code 0 <= v < V}
      */
     public Iterable<Edge> adj(int v) {
@@ -218,7 +218,7 @@ public class EdgeWeightedGraph {
      * Returns the degree of vertex {@code v}.
      *
      * @param  v the vertex
-     * @return the degree of vertex {@code v}               
+     * @return the degree of vertex {@code v}
      * @throws IllegalArgumentException unless {@code 0 <= v < V}
      */
     public int degree(int v) {
@@ -272,20 +272,56 @@ public class EdgeWeightedGraph {
     }
 
     /**
+     * Returns a string representation of this edge-weighted graph in DOT format,
+     * suitable for visualization with Graphviz.
+     *
+     * To visualize the graph, install Graphviz (e.g., "brew install graphviz").
+     * Then use one of the graph visualization tools
+     *    - dot    (hierarchical or layer drawing)
+     *    - neato  (spring model)
+     *    - fdp    (force-directed placement)
+     *    - sfdp   (scalable force-directed placement)
+     *    - twopi  (radial layout)
+     *
+     * For example, the following commands will create graph drawings in SVG
+     * and PDF formats
+     *    - dot input.dot -Tsvg -o output.svg
+     *    - dot input.dot -Tpdf -o output.pdf
+     *
+     * To change the graph attributes (e.g., vertex and edge shapes, arrows, colors)
+     *  in the DOT format, see https://graphviz.org/doc/info/lang.html
+     *
+     * @return a string representation of this edge-weighted graph in DOT format
+     */
+    public String toDot() {
+        StringBuilder s = new StringBuilder();
+        s.append("graph {" + NEWLINE);
+        s.append("node[shape=circle, style=filled, fixedsize=true, width=0.3, fontsize=\"10pt\"]" + NEWLINE);
+        s.append("edge[arrowhead=normal, fontsize=\"9pt\"]" + NEWLINE);
+        for (Edge e : edges()) {
+            int v = e.either();
+            int w = e.other(v);
+            s.append(v + " --" + w + " [label=\"" + e.weight() + "\"]" + NEWLINE);
+        }
+        s.append("}" + NEWLINE);
+        return s.toString();
+    }
+
+    /**
      * Unit tests the {@code EdgeWeightedGraph} data type.
      *
      * @param args the command-line arguments
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        EdgeWeightedGraph G = new EdgeWeightedGraph(in);
-        StdOut.println(G);
+        EdgeWeightedGraph graph = new EdgeWeightedGraph(in);
+        StdOut.println(graph);
     }
 
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

@@ -12,19 +12,19 @@
  *  % java CC tinyG.txt
  *  3 components
  *  0 1 2 3 4 5 6
- *  7 8 
+ *  7 8
  *  9 10 11 12
  *
- *  % java CC mediumG.txt 
+ *  % java CC mediumG.txt
  *  1 components
  *  0 1 2 3 4 5 6 7 8 9 10 ...
  *
- *  % java -Xss50m CC largeG.txt 
+ *  % java -Xss50m CC largeG.txt
  *  1 components
  *  0 1 2 3 4 5 6 7 8 9 10 ...
  *
  *  Note: This implementation uses a recursive DFS. To avoid needing
- *        a potentially very large stack size, replace with a non-recurisve
+ *        a potentially very large stack size, replace with a nonrecursive
  *        DFS ala NonrecursiveDFS.java.
  *
  ******************************************************************************/
@@ -32,7 +32,7 @@
 package edu.princeton.cs.algs4;
 
 /**
- *  The {@code CC} class represents a data type for 
+ *  The {@code CC} class represents a data type for
  *  determining the connected components in an undirected graph.
  *  The <em>id</em> operation determines in which connected component
  *  a given vertex lies; the <em>connected</em> operation
@@ -40,11 +40,11 @@ package edu.princeton.cs.algs4;
  *  the <em>count</em> operation determines the number of connected
  *  components; and the <em>size</em> operation determines the number
  *  of vertices in the connect component containing a given vertex.
-
- *  The <em>component identifier</em> of a connected component is one of the
- *  vertices in the connected component: two vertices have the same component
- *  identifier if and only if they are in the same connected component.
-
+ *  <p>
+ *  The <em>component identifier</em> of a vertex is an integer between
+ *  0 and <em>k</em>–1, where <em>k</em> is the number of connected components.
+ *  Two vertices have the same component identifier if and only if
+ *  they are in the same connected component.
  *  <p>
  *  This implementation uses depth-first search.
  *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time,
@@ -53,8 +53,8 @@ package edu.princeton.cs.algs4;
  *  Each instance method takes &Theta;(1) time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the graph).
  *  <p>
- *  For additional documentation, see 
- *  <a href="https://algs4.cs.princeton.edu/41graph">Section 4.1</a>   
+ *  For additional documentation, see
+ *  <a href="https://algs4.cs.princeton.edu/41graph">Section 4.1</a>
  *  of <em>Algorithms, 4th Edition</em> by Robert Sedgewick and Kevin Wayne.
  *
  *  @author Robert Sedgewick
@@ -67,60 +67,60 @@ public class CC {
     private int count;          // number of connected components
 
     /**
-     * Computes the connected components of the undirected graph {@code G}.
+     * Computes the connected components of the undirected graph {@code graph}.
      *
-     * @param G the undirected graph
+     * @param graph the undirected graph
      */
-    public CC(Graph G) {
-        marked = new boolean[G.V()];
-        id = new int[G.V()];
-        size = new int[G.V()];
-        for (int v = 0; v < G.V(); v++) {
+    public CC(Graph graph) {
+        marked = new boolean[graph.V()];
+        id = new int[graph.V()];
+        size = new int[graph.V()];
+        for (int v = 0; v < graph.V(); v++) {
             if (!marked[v]) {
-                dfs(G, v);
+                dfs(graph, v);
                 count++;
             }
         }
     }
 
     /**
-     * Computes the connected components of the edge-weighted graph {@code G}.
+     * Computes the connected components of the edge-weighted graph {@code graph}.
      *
-     * @param G the edge-weighted graph
+     * @param graph the edge-weighted graph
      */
-    public CC(EdgeWeightedGraph G) {
-        marked = new boolean[G.V()];
-        id = new int[G.V()];
-        size = new int[G.V()];
-        for (int v = 0; v < G.V(); v++) {
+    public CC(EdgeWeightedGraph graph) {
+        marked = new boolean[graph.V()];
+        id = new int[graph.V()];
+        size = new int[graph.V()];
+        for (int v = 0; v < graph.V(); v++) {
             if (!marked[v]) {
-                dfs(G, v);
+                dfs(graph, v);
                 count++;
             }
         }
     }
 
     // depth-first search for a Graph
-    private void dfs(Graph G, int v) {
+    private void dfs(Graph graph, int v) {
         marked[v] = true;
         id[v] = count;
         size[count]++;
-        for (int w : G.adj(v)) {
+        for (int w : graph.adj(v)) {
             if (!marked[w]) {
-                dfs(G, w);
+                dfs(graph, w);
             }
         }
     }
 
     // depth-first search for an EdgeWeightedGraph
-    private void dfs(EdgeWeightedGraph G, int v) {
+    private void dfs(EdgeWeightedGraph graph, int v) {
         marked[v] = true;
         id[v] = count;
         size[count]++;
-        for (Edge e : G.adj(v)) {
+        for (Edge e : graph.adj(v)) {
             int w = e.other(v);
             if (!marked[w]) {
-                dfs(G, w);
+                dfs(graph, w);
             }
         }
     }
@@ -209,8 +209,8 @@ public class CC {
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        Graph G = new Graph(in);
-        CC cc = new CC(G);
+        Graph graph = new Graph(in);
+        CC cc = new CC(graph);
 
         // number of connected components
         int m = cc.count();
@@ -221,7 +221,7 @@ public class CC {
         for (int i = 0; i < m; i++) {
             components[i] = new Queue<Integer>();
         }
-        for (int v = 0; v < G.V(); v++) {
+        for (int v = 0; v < graph.V(); v++) {
             components[cc.id(v)].enqueue(v);
         }
 
@@ -236,7 +236,7 @@ public class CC {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

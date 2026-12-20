@@ -13,26 +13,26 @@
  *
  *  % java KosarajuSharirSCC tinyDG.txt
  *  5 strong components
- *  1 
- *  0 2 3 4 5 
- *  9 10 11 12 
- *  6 8 
+ *  1
+ *  0 2 3 4 5
+ *  9 10 11 12
+ *  6 8
  *  7
  *
- *  % java KosarajuSharirSCC mediumDG.txt 
+ *  % java KosarajuSharirSCC mediumDG.txt
  *  10 strong components
- *  21 
- *  2 5 6 8 9 11 12 13 15 16 18 19 22 23 25 26 28 29 30 31 32 33 34 35 37 38 39 40 42 43 44 46 47 48 49 
- *  14 
- *  3 4 17 20 24 27 36 
- *  41 
- *  7 
- *  45 
- *  1 
- *  0 
- *  10 
+ *  21
+ *  2 5 6 8 9 11 12 13 15 16 18 19 22 23 25 26 28 29 30 31 32 33 34 35 37 38 39 40 42 43 44 46 47 48 49
+ *  14
+ *  3 4 17 20 24 27 36
+ *  41
+ *  7
+ *  45
+ *  1
+ *  0
+ *  10
  *
- *  % java -Xss50m KosarajuSharirSCC mediumDG.txt 
+ *  % java -Xss50m KosarajuSharirSCC mediumDG.txt
  *  25 strong components
  *  7 11 32 36 61 84 95 116 121 128 230   ...
  *  28 73 80 104 115 143 149 164 184 185  ...
@@ -65,7 +65,7 @@
 package edu.princeton.cs.algs4;
 
 /**
- *  The {@code KosarajuSharirSCC} class represents a data type for 
+ *  The {@code KosarajuSharirSCC} class represents a data type for
  *  determining the strong components in a digraph.
  *  The <em>id</em> operation determines in which strong component
  *  a given vertex lies; the <em>areStronglyConnected</em> operation
@@ -73,9 +73,10 @@ package edu.princeton.cs.algs4;
  *  and the <em>count</em> operation determines the number of strong
  *  components.
  *  <p>
- *  The <em>component identifier</em> of a component is one of the
- *  vertices in the strong component: two vertices have the same component
- *  identifier if and only if they are in the same strong component.
+ *  The <em>component identifier</em> of a vertex is an integer between
+ *  0 and <em>k</em>–1, where <em>k</em> is the number of strong components.
+ *  Two vertices have the same component identifier if and only if they
+ *  are in the same strong component.
  *  <p>
  *  This implementation uses the Kosaraju-Sharir algorithm.
  *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time,
@@ -99,34 +100,34 @@ public class KosarajuSharirSCC {
     private int count;            // number of strongly-connected components
 
     /**
-     * Computes the strong components of the digraph {@code G}.
-     * @param G the digraph
+     * Computes the strong components of a digraph.
+     * @param digraph the digraph
      */
-    public KosarajuSharirSCC(Digraph G) {
+    public KosarajuSharirSCC(Digraph digraph) {
 
         // compute reverse postorder of reverse graph
-        DepthFirstOrder dfs = new DepthFirstOrder(G.reverse());
+        DepthFirstOrder dfs = new DepthFirstOrder(digraph.reverse());
 
-        // run DFS on G, using reverse postorder to guide calculation
-        marked = new boolean[G.V()];
-        id = new int[G.V()];
+        // run DFS on digraph, using reverse postorder to guide calculation
+        marked = new boolean[digraph.V()];
+        id = new int[digraph.V()];
         for (int v : dfs.reversePost()) {
             if (!marked[v]) {
-                dfs(G, v);
+                dfs(digraph, v);
                 count++;
             }
         }
 
         // check that id[] gives strong components
-        assert check(G);
+        assert check(digraph);
     }
 
-    // DFS on graph G
-    private void dfs(Digraph G, int v) { 
+    // DFS on digraph
+    private void dfs(Digraph digraph, int v) {
         marked[v] = true;
         id[v] = count;
-        for (int w : G.adj(v)) {
-            if (!marked[w]) dfs(G, w);
+        for (int w : digraph.adj(v)) {
+            if (!marked[w]) dfs(digraph, w);
         }
     }
 
@@ -165,10 +166,10 @@ public class KosarajuSharirSCC {
     }
 
     // does the id[] array contain the strongly connected components?
-    private boolean check(Digraph G) {
-        TransitiveClosure tc = new TransitiveClosure(G);
-        for (int v = 0; v < G.V(); v++) {
-            for (int w = 0; w < G.V(); w++) {
+    private boolean check(Digraph digraph) {
+        TransitiveClosure tc = new TransitiveClosure(digraph);
+        for (int v = 0; v < digraph.V(); v++) {
+            for (int w = 0; w < digraph.V(); w++) {
                 if (stronglyConnected(v, w) != (tc.reachable(v, w) && tc.reachable(w, v)))
                     return false;
             }
@@ -190,8 +191,8 @@ public class KosarajuSharirSCC {
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        Digraph G = new Digraph(in);
-        KosarajuSharirSCC scc = new KosarajuSharirSCC(G);
+        Digraph digraph = new Digraph(in);
+        KosarajuSharirSCC scc = new KosarajuSharirSCC(digraph);
 
         // number of connected components
         int m = scc.count();
@@ -202,7 +203,7 @@ public class KosarajuSharirSCC {
         for (int i = 0; i < m; i++) {
             components[i] = new Queue<Integer>();
         }
-        for (int v = 0; v < G.V(); v++) {
+        for (int v = 0; v < digraph.V(); v++) {
             components[scc.id(v)].enqueue(v);
         }
 
@@ -219,7 +220,7 @@ public class KosarajuSharirSCC {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

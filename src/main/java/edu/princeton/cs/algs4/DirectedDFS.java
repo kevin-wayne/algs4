@@ -17,13 +17,13 @@
  *  0 1 2 3 4 5
  *
  *  % java DirectedDFS tinyDG.txt 1 2 6
- *  0 1 2 3 4 5 6 8 9 10 11 12 
+ *  0 1 2 3 4 5 6 8 9 10 11 12
  *
  ******************************************************************************/
 
 package edu.princeton.cs.algs4;
 /**
- *  The {@code DirectedDFS} class represents a data type for 
+ *  The {@code DirectedDFS} class represents a data type for
  *  determining the vertices reachable from a given source vertex <em>s</em>
  *  (or set of source vertices) in a digraph. For versions that find the paths,
  *  see {@link DepthFirstDirectedPaths} and {@link BreadthFirstDirectedPaths}.
@@ -34,6 +34,7 @@ package edu.princeton.cs.algs4;
  *  where <em>V</em> is the number of vertices and <em>E</em> is the number of edges.
  *  Each instance method takes &Theta;(1) time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the digraph).
+ *  See {@link NonrecursiveDirectedDFS} for a nonrecursive implementation.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/42digraph">Section 4.2</a> of
@@ -47,40 +48,41 @@ public class DirectedDFS {
     private int count;         // number of vertices reachable from source(s)
 
     /**
-     * Computes the vertices in digraph {@code G} that are
-     * reachable from the source vertex {@code s}.
-     * @param G the digraph
+     * Computes the vertices in a digraph that are
+     * reachable from a source vertex.
+     * @param digraph the digraph
      * @param s the source vertex
      * @throws IllegalArgumentException unless {@code 0 <= s < V}
      */
-    public DirectedDFS(Digraph G, int s) {
-        marked = new boolean[G.V()];
+    public DirectedDFS(Digraph digraph, int s) {
+        marked = new boolean[digraph.V()];
         validateVertex(s);
-        dfs(G, s);
+        dfs(digraph, s);
     }
 
     /**
-     * Computes the vertices in digraph {@code G} that are
-     * connected to any of the source vertices {@code sources}.
-     * @param G the graph
+     * Computes the vertices in a digraph that are
+     * connected to any of a set of source vertices.
+     * @param digraph the graph
      * @param sources the source vertices
      * @throws IllegalArgumentException if {@code sources} is {@code null}
+     * @throws IllegalArgumentException if {@code sources} contains no vertices
      * @throws IllegalArgumentException unless {@code 0 <= s < V}
      *         for each vertex {@code s} in {@code sources}
      */
-    public DirectedDFS(Digraph G, Iterable<Integer> sources) {
-        marked = new boolean[G.V()];
+    public DirectedDFS(Digraph digraph, Iterable<Integer> sources) {
+        marked = new boolean[digraph.V()];
         validateVertices(sources);
         for (int v : sources) {
-            if (!marked[v]) dfs(G, v);
+            if (!marked[v]) dfs(digraph, v);
         }
     }
 
-    private void dfs(Digraph G, int v) { 
+    private void dfs(Digraph digraph, int v) {
         count++;
         marked[v] = true;
-        for (int w : G.adj(v)) {
-            if (!marked[w]) dfs(G, w);
+        for (int w : digraph.adj(v)) {
+            if (!marked[w]) dfs(digraph, w);
         }
     }
 
@@ -119,16 +121,15 @@ public class DirectedDFS {
         if (vertices == null) {
             throw new IllegalArgumentException("argument is null");
         }
-        int V = marked.length;
-        int count = 0;
+        int vertexCount = 0;
         for (Integer v : vertices) {
-            count++;
+            vertexCount++;
             if (v == null) {
                 throw new IllegalArgumentException("vertex is null");
             }
             validateVertex(v);
         }
-        if (count == 0) {
+        if (vertexCount == 0) {
             throw new IllegalArgumentException("zero vertices");
         }
     }
@@ -142,7 +143,7 @@ public class DirectedDFS {
 
         // read in digraph from command-line argument
         In in = new In(args[0]);
-        Digraph G = new Digraph(in);
+        Digraph digraph = new Digraph(in);
 
         // read in sources from command-line arguments
         Bag<Integer> sources = new Bag<Integer>();
@@ -152,10 +153,10 @@ public class DirectedDFS {
         }
 
         // multiple-source reachability
-        DirectedDFS dfs = new DirectedDFS(G, sources);
+        DirectedDFS dfs = new DirectedDFS(digraph, sources);
 
         // print out vertices reachable from sources
-        for (int v = 0; v < G.V(); v++) {
+        for (int v = 0; v < digraph.V(); v++) {
             if (dfs.marked(v)) StdOut.print(v + " ");
         }
         StdOut.println();
@@ -164,7 +165,7 @@ public class DirectedDFS {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

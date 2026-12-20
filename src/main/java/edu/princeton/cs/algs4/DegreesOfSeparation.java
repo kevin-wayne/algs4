@@ -4,8 +4,8 @@
  *  Dependencies: SymbolGraph.java Graph.java BreadthFirstPaths.java StdOut.java
  *  Data files:   https://algs4.cs.princeton.edu/41graph/routes.txt
  *                https://algs4.cs.princeton.edu/41graph/movies.txt
- *  
- *  
+ *
+ *
  *  %  java DegreesOfSeparation routes.txt " " "JFK"
  *  LAS
  *     JFK
@@ -99,14 +99,14 @@ public class DegreesOfSeparation {
         // StdOut.println("Source: " + source);
 
         SymbolGraph sg = new SymbolGraph(filename, delimiter);
-        Graph G = sg.graph();
+        Graph graph = sg.graph();
         if (!sg.contains(source)) {
             StdOut.println(source + " not in database.");
             return;
         }
 
         int s = sg.indexOf(source);
-        BreadthFirstPaths bfs = new BreadthFirstPaths(G, s);
+        BreadthFirstPaths bfs = new BreadthFirstPaths(graph, s);
 
         while (!StdIn.isEmpty()) {
             String sink = StdIn.readLine();
@@ -129,7 +129,7 @@ public class DegreesOfSeparation {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

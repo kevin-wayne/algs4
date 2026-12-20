@@ -3,7 +3,7 @@
  *  Execution:    java HexDump < file
  *  Dependencies: BinaryStdIn.java StdOut.java
  *  Data file:    https://algs4.cs.princeton.edu/55compression/abra.txt
- *  
+ *
  *  Reads in a binary file and writes out the bytes in hex, 16 per line.
  *
  *  % more abra.txt
@@ -18,7 +18,7 @@
  *  --------------------------
  *   - Similar to the Unix utilities od (octal dump) or hexdump (hexadecimal dump).
  *
- *  % od -t x1 < abra.txt 
+ *  % od -t x1 < abra.txt
  *  0000000 41 42 52 41 43 41 44 41 42 52 41 21
  *  0000014
  *
@@ -49,7 +49,7 @@ public class HexDump {
 
     /**
      * Reads in a sequence of bytes from standard input and writes
-     * them to standard output using hexademical notation, k hex digits
+     * them to standard output using hexadecimal notation, k hex digits
      * per line, where k is given as a command-line integer (defaults
      * to 16 if no integer is specified); also writes the number
      * of bits.
@@ -80,7 +80,7 @@ public class HexDump {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

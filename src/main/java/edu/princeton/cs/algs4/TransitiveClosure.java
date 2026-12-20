@@ -14,12 +14,12 @@
  *  % java TransitiveClosure tinyDG.txt
  *         0  1  2  3  4  5  6  7  8  9 10 11 12
  *  --------------------------------------------
- *    0:   T  T  T  T  T  T                     
- *    1:      T                                 
- *    2:   T  T  T  T  T  T                     
- *    3:   T  T  T  T  T  T                     
- *    4:   T  T  T  T  T  T                     
- *    5:   T  T  T  T  T  T                     
+ *    0:   T  T  T  T  T  T
+ *    1:      T
+ *    2:   T  T  T  T  T  T
+ *    3:   T  T  T  T  T  T
+ *    4:   T  T  T  T  T  T
+ *    5:   T  T  T  T  T  T
  *    6:   T  T  T  T  T  T  T        T  T  T  T
  *    7:   T  T  T  T  T  T  T  T  T  T  T  T  T
  *    8:   T  T  T  T  T  T  T  T  T  T  T  T  T
@@ -33,7 +33,7 @@
 package edu.princeton.cs.algs4;
 
 /**
- *  The {@code TransitiveClosure} class represents a data type for 
+ *  The {@code TransitiveClosure} class represents a data type for
  *  computing the transitive closure of a digraph.
  *  <p>
  *  This implementation runs depth-first search from each vertex.
@@ -59,13 +59,13 @@ public class TransitiveClosure {
     private DirectedDFS[] tc;  // tc[v] = reachable from v
 
     /**
-     * Computes the transitive closure of the digraph {@code G}.
-     * @param G the digraph
+     * Computes the transitive closure of a digraph.
+     * @param digraph the digraph
      */
-    public TransitiveClosure(Digraph G) {
-        tc = new DirectedDFS[G.V()];
-        for (int v = 0; v < G.V(); v++)
-            tc[v] = new DirectedDFS(G, v);
+    public TransitiveClosure(Digraph digraph) {
+        tc = new DirectedDFS[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++)
+            tc[v] = new DirectedDFS(digraph, v);
     }
 
     /**
@@ -97,21 +97,21 @@ public class TransitiveClosure {
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        Digraph G = new Digraph(in);
+        Digraph digraph = new Digraph(in);
 
-        TransitiveClosure tc = new TransitiveClosure(G);
+        TransitiveClosure tc = new TransitiveClosure(digraph);
 
         // print header
         StdOut.print("     ");
-        for (int v = 0; v < G.V(); v++)
+        for (int v = 0; v < digraph.V(); v++)
             StdOut.printf("%3d", v);
         StdOut.println();
         StdOut.println("--------------------------------------------");
 
         // print transitive closure
-        for (int v = 0; v < G.V(); v++) {
+        for (int v = 0; v < digraph.V(); v++) {
             StdOut.printf("%3d: ", v);
-            for (int w = 0; w < G.V(); w++) {
+            for (int w = 0; w < digraph.V(); w++) {
                 if (tc.reachable(v, w)) StdOut.printf("  T");
                 else                    StdOut.printf("   ");
             }
@@ -122,7 +122,7 @@ public class TransitiveClosure {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

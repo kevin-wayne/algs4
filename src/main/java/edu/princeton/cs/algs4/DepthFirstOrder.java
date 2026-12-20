@@ -25,16 +25,16 @@
  *    10    8    5
  *    11    6    4
  *    12    7    3
- *  Preorder:  0 5 4 1 6 9 11 12 10 2 3 7 8 
- *  Postorder: 4 5 1 12 11 10 9 6 0 3 2 7 8 
- *  Reverse postorder: 8 7 2 3 0 6 9 10 11 12 1 5 4 
+ *  Preorder:  0 5 4 1 6 9 11 12 10 2 3 7 8
+ *  Postorder: 4 5 1 12 11 10 9 6 0 3 2 7 8
+ *  Reverse postorder: 8 7 2 3 0 6 9 10 11 12 1 5 4
  *
  ******************************************************************************/
 
 package edu.princeton.cs.algs4;
 
 /**
- *  The {@code DepthFirstOrder} class represents a data type for 
+ *  The {@code DepthFirstOrder} class represents a data type for
  *  determining depth-first search ordering of the vertices in a digraph
  *  or edge-weighted digraph, including preorder, postorder, and reverse postorder.
  *  <p>
@@ -62,58 +62,58 @@ public class DepthFirstOrder {
     private int postCounter;           // counter for postorder numbering
 
     /**
-     * Determines a depth-first order for the digraph {@code G}.
-     * @param G the digraph
+     * Determines a depth-first order for a digraph.
+     * @param digraph the digraph
      */
-    public DepthFirstOrder(Digraph G) {
-        pre    = new int[G.V()];
-        post   = new int[G.V()];
+    public DepthFirstOrder(Digraph digraph) {
+        pre    = new int[digraph.V()];
+        post   = new int[digraph.V()];
         postorder = new Queue<Integer>();
         preorder  = new Queue<Integer>();
-        marked    = new boolean[G.V()];
-        for (int v = 0; v < G.V(); v++)
-            if (!marked[v]) dfs(G, v);
+        marked    = new boolean[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++)
+            if (!marked[v]) dfs(digraph, v);
 
         assert check();
     }
 
     /**
-     * Determines a depth-first order for the edge-weighted digraph {@code G}.
-     * @param G the edge-weighted digraph
+     * Determines a depth-first order for an edge-weighted digraph.
+     * @param digraph the edge-weighted digraph
      */
-    public DepthFirstOrder(EdgeWeightedDigraph G) {
-        pre    = new int[G.V()];
-        post   = new int[G.V()];
+    public DepthFirstOrder(EdgeWeightedDigraph digraph) {
+        pre    = new int[digraph.V()];
+        post   = new int[digraph.V()];
         postorder = new Queue<Integer>();
         preorder  = new Queue<Integer>();
-        marked    = new boolean[G.V()];
-        for (int v = 0; v < G.V(); v++)
-            if (!marked[v]) dfs(G, v);
+        marked    = new boolean[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++)
+            if (!marked[v]) dfs(digraph, v);
     }
 
-    // run DFS in digraph G from vertex v and compute preorder/postorder
-    private void dfs(Digraph G, int v) {
+    // run DFS in the digraph from vertex v and compute preorder/postorder
+    private void dfs(Digraph digraph, int v) {
         marked[v] = true;
         pre[v] = preCounter++;
         preorder.enqueue(v);
-        for (int w : G.adj(v)) {
+        for (int w : digraph.adj(v)) {
             if (!marked[w]) {
-                dfs(G, w);
+                dfs(digraph, w);
             }
         }
         postorder.enqueue(v);
         post[v] = postCounter++;
     }
 
-    // run DFS in edge-weighted digraph G from vertex v and compute preorder/postorder
-    private void dfs(EdgeWeightedDigraph G, int v) {
+    // run DFS in an edge-weighted digraph from vertex v and compute preorder/postorder
+    private void dfs(EdgeWeightedDigraph digraph, int v) {
         marked[v] = true;
         pre[v] = preCounter++;
         preorder.enqueue(v);
-        for (DirectedEdge e : G.adj(v)) {
+        for (DirectedEdge e : digraph.adj(v)) {
             int w = e.to();
             if (!marked[w]) {
-                dfs(G, w);
+                dfs(digraph, w);
             }
         }
         postorder.enqueue(v);
@@ -210,12 +210,12 @@ public class DepthFirstOrder {
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        Digraph G = new Digraph(in);
+        Digraph digraph = new Digraph(in);
 
-        DepthFirstOrder dfs = new DepthFirstOrder(G);
+        DepthFirstOrder dfs = new DepthFirstOrder(digraph);
         StdOut.println("   v  pre post");
         StdOut.println("--------------");
-        for (int v = 0; v < G.V(); v++) {
+        for (int v = 0; v < digraph.V(); v++) {
             StdOut.printf("%4d %4d %4d\n", v, dfs.pre(v), dfs.post(v));
         }
 
@@ -243,7 +243,7 @@ public class DepthFirstOrder {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

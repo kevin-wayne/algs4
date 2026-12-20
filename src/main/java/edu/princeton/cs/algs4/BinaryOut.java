@@ -21,9 +21,9 @@ import java.io.OutputStream;
 import java.net.Socket;
 
 /**
- *  <i>Binary output</i>. This class provides methods for converting
- *  primtive type variables ({@code boolean}, {@code byte}, {@code char},
- *  {@code int}, {@code long}, {@code float}, and {@code double})
+ *  The <code>BinaryOut</code> data type provides a basic capability for
+ *  converting primitive type variables ({@code boolean}, {@code byte},
+ *  {@code char}, {@code int}, {@code long}, {@code float}, and {@code double})
  *  to sequences of bits and writing them to an output stream.
  *  The output stream can be standard output, a file, an OutputStream or a Socket.
  *  Uses big-endian (most-significant byte first).
@@ -60,29 +60,46 @@ public final class BinaryOut {
 
    /**
      * Initializes a binary output stream from a file.
-     * @param filename the name of the file
+     * @param  filename the name of the file
+     * @throws IllegalArgumentException if {@code filename} is {@code null}
+     * @throws IllegalArgumentException if {@code filename} is the empty string
+     * @throws IllegalArgumentException if cannot write the file {@code filename}
      */
     public BinaryOut(String filename) {
+        if (filename == null) {
+            throw new IllegalArgumentException("filename argument is null");
+        }
+
+        if (filename.length() == 0) {
+            throw new IllegalArgumentException("filename argument is the empty string");
+        }
+
         try {
             OutputStream os = new FileOutputStream(filename);
             out = new BufferedOutputStream(os);
         }
         catch (IOException e) {
-            e.printStackTrace();
+            throw new IllegalArgumentException("could not create file '" + filename + "' for writing", e);
         }
     }
 
    /**
      * Initializes a binary output stream from a socket.
      * @param socket the socket
+     * @throws IllegalArgumentException if {@code filename} is {@code null}
+     * @throws IllegalArgumentException if cannot create output stream from socket
      */
     public BinaryOut(Socket socket) {
+        if (socket == null) {
+            throw new IllegalArgumentException("socket argument is null");
+        }
+
         try {
             OutputStream os = socket.getOutputStream();
             out = new BufferedOutputStream(os);
         }
         catch (IOException e) {
-            e.printStackTrace();
+            throw new IllegalArgumentException("could not create output stream from socket", e);
         }
     }
 
@@ -99,7 +116,7 @@ public final class BinaryOut {
         // if buffer is full (8 bits), write out as a single byte
         n++;
         if (n == 8) clearBuffer();
-    } 
+    }
 
    /**
      * Writes the 8-bit byte to the binary output stream.
@@ -175,7 +192,7 @@ public final class BinaryOut {
      */
     public void write(boolean x) {
         writeBit(x);
-    } 
+    }
 
    /**
      * Writes the 8-bit byte to the binary output stream.
@@ -262,10 +279,10 @@ public final class BinaryOut {
      * Writes the 8-bit char to the binary output stream.
      *
      * @param  x the {@code char} to write
-     * @throws IllegalArgumentException unless {@code x} is betwen 0 and 255
+     * @throws IllegalArgumentException unless {@code x} is between 0 and 255
      */
     public void write(char x) {
-        if (x < 0 || x >= 256) throw new IllegalArgumentException("Illegal 8-bit char = " + x);
+        if (x >= 256) throw new IllegalArgumentException("Illegal 8-bit char = " + x);
         writeByte(x);
     }
 
@@ -306,7 +323,7 @@ public final class BinaryOut {
    /**
      * Writes the string of <em>r</em>-bit characters to the binary output stream.
      * @param  s the {@code String} to write
-     * @param  r the number of relevants bits in each character
+     * @param  r the number of relevant bits in each character
      * @throws IllegalArgumentException unless r is between 1 and 16
      * @throws IllegalArgumentException if any character in the string is not
      *         between 0 and 2<sup>r</sup> - 1
@@ -341,7 +358,7 @@ public final class BinaryOut {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

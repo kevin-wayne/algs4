@@ -6,25 +6,25 @@
  *                https://algs4.cs.princeton.edu/42digraph/mediumDG.txt
  *                https://algs4.cs.princeton.edu/42digraph/largeDG.txt
  *
- *  Compute the strongly-connected components of a digraph using 
+ *  Compute the strongly-connected components of a digraph using
  *  Tarjan's algorithm.
  *
  *  Runs in O(E + V) time.
  *
  *  % java TarjanSCC tinyDG.txt
  *  5 components
- *  1 
+ *  1
  *  0 2 3 4 5
  *  9 10 11 12
  *  6 8
- *  7 
+ *  7
  *
  ******************************************************************************/
 
 package edu.princeton.cs.algs4;
 
 /**
- *  The {@code TarjanSCC} class represents a data type for 
+ *  The {@code TarjanSCC} class represents a data type for
  *  determining the strong components in a digraph.
  *  The <em>id</em> operation determines in which strong component
  *  a given vertex lies; the <em>areStronglyConnected</em> operation
@@ -32,9 +32,10 @@ package edu.princeton.cs.algs4;
  *  and the <em>count</em> operation determines the number of strong
  *  components.
  *  <p>
- *  The <em>component identifier</em> of a component is one of the
- *  vertices in the strong component: two vertices have the same component
- *  identifier if and only if they are in the same strong component.
+ *  The <em>component identifier</em> of a vertex is an integer between
+ *  0 and <em>k</em>–1, where <em>k</em> is the number of strong components.
+ *  Two vertices have the same component identifier if and only if they
+ *  are in the same strong component.
  *  <p>
  *  This implementation uses Tarjan's algorithm.
  *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time,
@@ -56,36 +57,37 @@ public class TarjanSCC {
 
     private boolean[] marked;        // marked[v] = has v been visited?
     private int[] id;                // id[v] = id of strong component containing v
-    private int[] low;               // low[v] = low number of v
+    private int[] low;               // low[v] = lowest preorder index of a vertex reachable from v
+                                     //          by following one (or more) tree edges and at most one back edge
     private int pre;                 // preorder number counter
     private int count;               // number of strongly-connected components
     private Stack<Integer> stack;
 
 
     /**
-     * Computes the strong components of the digraph {@code G}.
-     * @param G the digraph
+     * Computes the strong components in a digraph.
+     * @param digraph the digraph
      */
-    public TarjanSCC(Digraph G) {
-        marked = new boolean[G.V()];
+    public TarjanSCC(Digraph digraph) {
+        marked = new boolean[digraph.V()];
         stack = new Stack<Integer>();
-        id = new int[G.V()]; 
-        low = new int[G.V()];
-        for (int v = 0; v < G.V(); v++) {
-            if (!marked[v]) dfs(G, v);
+        id = new int[digraph.V()];
+        low = new int[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++) {
+            if (!marked[v]) dfs(digraph, v);
         }
 
         // check that id[] gives strong components
-        assert check(G);
+        assert check(digraph);
     }
 
-    private void dfs(Digraph G, int v) { 
+    private void dfs(Digraph digraph, int v) {
         marked[v] = true;
         low[v] = pre++;
         int min = low[v];
         stack.push(v);
-        for (int w : G.adj(v)) {
-            if (!marked[w]) dfs(G, w);
+        for (int w : digraph.adj(v)) {
+            if (!marked[w]) dfs(digraph, w);
             if (low[w] < min) min = low[w];
         }
         if (min < low[v]) {
@@ -96,7 +98,7 @@ public class TarjanSCC {
         do {
             w = stack.pop();
             id[w] = count;
-            low[w] = G.V();
+            low[w] = digraph.V();
         } while (w != v);
         count++;
     }
@@ -138,10 +140,10 @@ public class TarjanSCC {
     }
 
     // does the id[] array contain the strongly connected components?
-    private boolean check(Digraph G) {
-        TransitiveClosure tc = new TransitiveClosure(G);
-        for (int v = 0; v < G.V(); v++) {
-            for (int w = 0; w < G.V(); w++) {
+    private boolean check(Digraph digraph) {
+        TransitiveClosure tc = new TransitiveClosure(digraph);
+        for (int v = 0; v < digraph.V(); v++) {
+            for (int w = 0; w < digraph.V(); w++) {
                 if (stronglyConnected(v, w) != (tc.reachable(v, w) && tc.reachable(w, v)))
                     return false;
             }
@@ -163,8 +165,8 @@ public class TarjanSCC {
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        Digraph G = new Digraph(in);
-        TarjanSCC scc = new TarjanSCC(G);
+        Digraph digraph = new Digraph(in);
+        TarjanSCC scc = new TarjanSCC(digraph);
 
         // number of connected components
         int m = scc.count();
@@ -175,7 +177,7 @@ public class TarjanSCC {
         for (int i = 0; i < m; i++) {
             components[i] = new Queue<Integer>();
         }
-        for (int v = 0; v < G.V(); v++) {
+        for (int v = 0; v < digraph.V(); v++) {
             components[scc.id(v)].enqueue(v);
         }
 
@@ -192,7 +194,7 @@ public class TarjanSCC {
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *

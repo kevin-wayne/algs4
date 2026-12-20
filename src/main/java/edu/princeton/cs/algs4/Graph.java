@@ -1,5 +1,5 @@
 /******************************************************************************
- *  Compilation:  javac Graph.java        
+ *  Compilation:  javac Graph.java
  *  Execution:    java Graph input.txt
  *  Dependencies: Bag.java Stack.java In.java StdOut.java
  *  Data files:   https://algs4.cs.princeton.edu/41graph/tinyG.txt
@@ -10,28 +10,28 @@
  *  Parallel edges and self-loops allowed.
  *
  *  % java Graph tinyG.txt
- *  13 vertices, 13 edges 
- *  0: 6 2 1 5 
- *  1: 0 
- *  2: 0 
- *  3: 5 4 
- *  4: 5 6 3 
- *  5: 3 4 0 
- *  6: 0 4 
- *  7: 8 
- *  8: 7 
- *  9: 11 10 12 
- *  10: 9 
- *  11: 9 12 
- *  12: 11 9 
+ *  13 vertices, 13 edges
+ *  0: 6 2 1 5
+ *  1: 0
+ *  2: 0
+ *  3: 5 4
+ *  4: 5 6 3
+ *  5: 3 4 0
+ *  6: 0 4
+ *  7: 8
+ *  8: 7
+ *  9: 11 10 12
+ *  10: 9
+ *  11: 9 12
+ *  12: 11 9
  *
  *  % java Graph mediumG.txt
- *  250 vertices, 1273 edges 
- *  0: 225 222 211 209 204 202 191 176 163 160 149 114 97 80 68 59 58 49 44 24 15 
- *  1: 220 203 200 194 189 164 150 130 107 72 
- *  2: 141 110 108 86 79 51 42 18 14 
+ *  250 vertices, 1273 edges
+ *  0: 225 222 211 209 204 202 191 176 163 160 149 114 97 80 68 59 58 49 44 24 15
+ *  1: 220 203 200 194 189 164 150 130 107 72
+ *  2: 141 110 108 86 79 51 42 18 14
  *  ...
- *  
+ *
  ******************************************************************************/
 
 package edu.princeton.cs.algs4;
@@ -42,7 +42,7 @@ import java.util.NoSuchElementException;
  *  The {@code Graph} class represents an undirected graph of vertices
  *  named 0 through <em>V</em> – 1.
  *  It supports the following two primary operations: add an edge to the graph,
- *  iterate over all of the vertices adjacent to a vertex. It also provides
+ *  iterate over all of the vertices adjacent with a given vertex. It also provides
  *  methods for returning the degree of a vertex, the number of vertices
  *  <em>V</em> in the graph, and the number of edges <em>E</em> in the graph.
  *  Parallel edges and self-loops are permitted.
@@ -59,7 +59,7 @@ import java.util.NoSuchElementException;
  *  to the degree of the vertex.)
  *  Constructing an empty graph with <em>V</em> vertices takes
  *  &Theta;(<em>V</em>) time; constructing a graph with <em>E</em> edges
- *  and <em>V</em> vertices takes &Theta;(<em>E</em> + <em>V</em>) time. 
+ *  and <em>V</em> vertices takes &Theta;(<em>E</em> + <em>V</em>) time.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/41graph">Section 4.1</a>
@@ -74,7 +74,7 @@ public class Graph {
     private final int V;
     private int E;
     private Bag<Integer>[] adj;
-    
+
     /**
      * Initializes an empty graph with {@code V} vertices and 0 edges.
      * param V the number of vertices
@@ -92,7 +92,7 @@ public class Graph {
         }
     }
 
-    /**  
+    /**
      * Initializes a graph from the specified input stream.
      * The format is the number of vertices <em>V</em>,
      * followed by the number of edges <em>E</em>,
@@ -120,7 +120,7 @@ public class Graph {
                 int w = in.readInt();
                 validateVertex(v);
                 validateVertex(w);
-                addEdge(v, w); 
+                addEdge(v, w);
             }
         }
         catch (NoSuchElementException e) {
@@ -130,14 +130,14 @@ public class Graph {
 
 
     /**
-     * Initializes a new graph that is a deep copy of {@code G}.
+     * Initializes a new graph that is a deep copy of {@code graph}.
      *
-     * @param  G the graph to copy
-     * @throws IllegalArgumentException if {@code G} is {@code null}
+     * @param  graph the graph to copy
+     * @throws IllegalArgumentException if {@code graph} is {@code null}
      */
-    public Graph(Graph G) {
-        this.V = G.V();
-        this.E = G.E();
+    public Graph(Graph graph) {
+        this.V = graph.V();
+        this.E = graph.E();
         if (V < 0) throw new IllegalArgumentException("Number of vertices must be non-negative");
 
         // update adjacency lists
@@ -146,10 +146,10 @@ public class Graph {
             adj[v] = new Bag<Integer>();
         }
 
-        for (int v = 0; v < G.V(); v++) {
+        for (int v = 0; v < graph.V(); v++) {
             // reverse so that adjacency list is in same order as original
             Stack<Integer> reverse = new Stack<Integer>();
-            for (int w : G.adj[v]) {
+            for (int w : graph.adj[v]) {
                 reverse.push(w);
             }
             for (int w : reverse) {
@@ -199,10 +199,10 @@ public class Graph {
 
 
     /**
-     * Returns the vertices adjacent to vertex {@code v}.
+     * Returns the vertices adjacent with vertex {@code v}.
      *
      * @param  v the vertex
-     * @return the vertices adjacent to vertex {@code v}, as an iterable
+     * @return the vertices adjacent with vertex {@code v}, as an iterable
      * @throws IllegalArgumentException unless {@code 0 <= v < V}
      */
     public Iterable<Integer> adj(int v) {
@@ -242,6 +242,50 @@ public class Graph {
         return s.toString();
     }
 
+    /**
+     * Returns a string representation of this graph in DOT format,
+     * suitable for visualization with Graphviz.
+     *
+     * To visualize the graph, install Graphviz (e.g., "brew install graphviz").
+     * Then use one of the graph visualization tools
+     *    - dot    (hierarchical or layer drawing)
+     *    - neato  (spring model)
+     *    - fdp    (force-directed placement)
+     *    - sfdp   (scalable force-directed placement)
+     *    - twopi  (radial layout)
+     *
+     * For example, the following commands will create graph drawings in SVG
+     * and PDF formats
+     *    - dot input.dot -Tsvg -o output.svg
+     *    - dot input.dot -Tpdf -o output.pdf
+     *
+     * To change the graph attributes (e.g., vertex and edge shapes, arrows, colors)
+     *  in the DOT format, see https://graphviz.org/doc/info/lang.html
+     *
+     * @return a string representation of this graph in DOT format
+     */
+    public String toDot() {
+        StringBuilder s = new StringBuilder();
+        s.append("graph {" + NEWLINE);
+        s.append("node[shape=circle, style=filled, fixedsize=true, width=0.3, fontsize=\"10pt\"]" + NEWLINE);
+        int selfLoops = 0;
+        for (int v = 0; v < V; v++) {
+            for (int w : adj[v]) {
+                if (v < w) {
+                    s.append(v + " -- " + w + NEWLINE);
+                }
+                else if (v == w) {
+                    // include only one copy of each self loop (self loops will be consecutive)
+                    if (selfLoops % 2 == 0) {
+                        s.append(v + " -- " + w + NEWLINE);
+                    }
+                    selfLoops++;
+                }
+            }
+        }
+        s.append("}" + NEWLINE);
+        return s.toString();
+    }
 
     /**
      * Unit tests the {@code Graph} data type.
@@ -250,14 +294,14 @@ public class Graph {
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        Graph G = new Graph(in);
-        StdOut.println(G);
+        Graph graph = new Graph(in);
+        StdOut.println(graph);
     }
 
 }
 
 /******************************************************************************
- *  Copyright 2002-2020, Robert Sedgewick and Kevin Wayne.
+ *  Copyright 2002-2025, Robert Sedgewick and Kevin Wayne.
  *
  *  This file is part of algs4.jar, which accompanies the textbook
  *
