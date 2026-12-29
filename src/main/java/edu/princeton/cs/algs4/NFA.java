@@ -12,8 +12,14 @@
  *  % java NFA "(a|(bc)*d)*" abcbcd
  *  true
  *
+ *  % java NFA "(a|(bc)*d)*" abcbcdx
+ *  false
+ *
  *  % java NFA "(a|(bc)*d)*" abcbcbcdaaaabcbcdaaaddd
  *  true
+ *
+ *  % java NFA "A" AB
+ *  false
  *
  *  Remarks
  *  -----------
@@ -118,21 +124,21 @@ public class NFA {
             if (txt.charAt(i) == '*' || txt.charAt(i) == '|' || txt.charAt(i) == '(' || txt.charAt(i) == ')')
                 throw new IllegalArgumentException("text contains the metacharacter '" + txt.charAt(i) + "'");
 
+            // match individual character (including '.')
             Bag<Integer> match = new Bag<Integer>();
             for (int v : pc) {
                 if (v == m) continue;
                 if ((regexp.charAt(v) == txt.charAt(i)) || regexp.charAt(v) == '.')
                     match.add(v+1);
             }
-            if (match.isEmpty()) continue;
+            if (match.isEmpty()) return false;
 
+            // follow epsilon-transitions
             dfs = new DirectedDFS(graph, match);
             pc = new Bag<Integer>();
             for (int v = 0; v < graph.V(); v++)
                 if (dfs.marked(v)) pc.add(v);
 
-            // optimization if no states reachable
-            if (pc.size() == 0) return false;
         }
 
         // check for accept state
