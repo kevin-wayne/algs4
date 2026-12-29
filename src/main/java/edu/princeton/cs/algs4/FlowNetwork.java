@@ -1,6 +1,6 @@
 /******************************************************************************
  *  Compilation:  javac FlowNetwork.java
- *  Execution:    java FlowNetwork V E
+ *  Execution:    java FlowNetwork filename.txt
  *  Dependencies: Bag.java FlowEdge.java
  *
  *  A capacitated flow network, implemented using adjacency lists.
@@ -8,7 +8,6 @@
  ******************************************************************************/
 
 package edu.princeton.cs.algs4;
-
 
 /**
  *  The {@code FlowNetwork} class represents a capacitated network
@@ -22,9 +21,11 @@ package edu.princeton.cs.algs4;
  *  <p>
  *  This implementation uses an adjacency-lists representation, which
  *  is a vertex-indexed array of {@link Bag} objects.
- *  All operations take constant time (in the worst case) except
- *  iterating over the edges incident to a given vertex, which takes
- *  time proportional to the number of such edges.
+ *  The {@code edges()} and {@code toString()} methods take
+ *  &Theta;(<em>V</em> + <em>E</em>) time. Each other instance method
+ *  takes &Theta;(1) time. Iterating over the edges returned by
+ *  {@link #adj(int)} takes time proportional to the length of that
+ *  vertex's adjacency list.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/64maxflow">Section 6.4</a> of
@@ -61,10 +62,16 @@ public class FlowNetwork {
      * @param E the number of edges
      * @throws IllegalArgumentException if {@code V < 0}
      * @throws IllegalArgumentException if {@code E < 0}
+     * @throws IllegalArgumentException if {@code V == 0} and {@code E > 0}
      */
     public FlowNetwork(int V, int E) {
         this(V);
-        if (E < 0) throw new IllegalArgumentException("Number of edges must be non-negative");
+        if (E < 0) {
+            throw new IllegalArgumentException("Number of edges must be non-negative");
+        }
+        if (V == 0 && E > 0) {
+            throw new IllegalArgumentException("Cannot add edges to a graph with no vertices");
+        }
         for (int i = 0; i < E; i++) {
             int v = StdRandom.uniformInt(V);
             int w = StdRandom.uniformInt(V);
@@ -77,11 +84,16 @@ public class FlowNetwork {
      * Initializes a flow network from an input stream.
      * The format is the number of vertices <em>V</em>,
      * followed by the number of edges <em>E</em>,
-     * followed by <em>E</em> pairs of vertices and edge capacities,
-     * with each entry separated by whitespace.
-     * @param in the input stream
-     * @throws IllegalArgumentException if the endpoints of any edge are not in prescribed range
+     * followed by <em>E</em> triples, each consisting of two vertices
+     * and an edge capacity. Entries are separated by whitespace.
+     *
+     * @param  in the input stream
+     * @throws NullPointerException if {@code in} is {@code null}
+     * @throws IllegalArgumentException if the endpoints of any edge are not in the prescribed range
      * @throws IllegalArgumentException if the number of vertices or edges is negative
+     * @throws IllegalArgumentException if any edge capacity is negative or {@code NaN}
+     * @throws java.util.NoSuchElementException if the input stream ends prematurely
+     * @throws java.util.InputMismatchException if a token is of the wrong type
      */
     public FlowNetwork(In in) {
         this(in.readInt());
@@ -99,16 +111,16 @@ public class FlowNetwork {
 
 
     /**
-     * Returns the number of vertices in the edge-weighted graph.
-     * @return the number of vertices in the edge-weighted graph
+     * Returns the number of vertices in the flow network.
+     * @return the number of vertices in the flow network
      */
     public int V() {
         return V;
     }
 
     /**
-     * Returns the number of edges in the edge-weighted graph.
-     * @return the number of edges in the edge-weighted graph
+     * Returns the number of edges in the flow network.
+     * @return the number of edges in the flow network
      */
     public int E() {
         return E;
@@ -122,6 +134,9 @@ public class FlowNetwork {
 
     /**
      * Adds the edge {@code e} to the network.
+     * Each edge added to this network must be a distinct {@code FlowEdge}
+     * object so that parallel edges have independent flow values.
+     *
      * @param e the edge
      * @throws IllegalArgumentException unless endpoints of edge are between
      *         {@code 0} and {@code V-1}
@@ -139,6 +154,7 @@ public class FlowNetwork {
     /**
      * Returns the edges incident on vertex {@code v} (includes both edges pointing to
      * and from {@code v}).
+     * Each self-loop incident on vertex {@code v} appears twice.
      * @param v the vertex
      * @return the edges incident on vertex {@code v} as an Iterable
      * @throws IllegalArgumentException unless {@code 0 <= v < V}
@@ -148,31 +164,52 @@ public class FlowNetwork {
         return adj[v];
     }
 
-    // return list of all edges - excludes self loops
+    /**
+     * Returns all edges in this flow network.
+     * Each self-loop appears once, and parallel edges are included separately.
+     * This method takes time proportional to <em>V</em> + <em>E</em>.
+     *
+     * @return all edges in this flow network
+     */
     public Iterable<FlowEdge> edges() {
         Bag<FlowEdge> list = new Bag<FlowEdge>();
-        for (int v = 0; v < V; v++)
+        for (int v = 0; v < V; v++) {
+            int selfLoops = 0;
             for (FlowEdge e : adj(v)) {
-                if (e.to() != v)
-                    list.add(e);
+                if (e.from() != v) continue;
+                if (e.to() == v) {
+                    selfLoops++;
+                    if (selfLoops % 2 == 0) continue;
+                }
+                list.add(e);
             }
+        }
         return list;
     }
 
 
     /**
      * Returns a string representation of the flow network.
-     * This method takes time proportional to <em>E</em> + <em>V</em>.
-     * @return the number of vertices <em>V</em>, followed by the number of edges <em>E</em>,
-     *    followed by the <em>V</em> adjacency lists
+     * Each edge appears once, in the list for its tail vertex.
+     * This method takes time proportional to <em>V</em> + <em>E</em>.
+     *
+     * @return the number of vertices <em>V</em>, followed by the number of
+     *         edges <em>E</em>, followed by the list of outgoing edges
+     *         for each vertex
      */
     public String toString() {
         StringBuilder s = new StringBuilder();
         s.append(V + " " + E + NEWLINE);
         for (int v = 0; v < V; v++) {
             s.append(v + ":  ");
+            int selfLoops = 0;
             for (FlowEdge e : adj[v]) {
-                if (e.to() != v) s.append(e + "  ");
+                if (e.from() != v) continue;
+                if (e.to() == v) {
+                    selfLoops++;
+                    if (selfLoops % 2 == 0) continue;
+                }
+                s.append(e + "  ");
             }
             s.append(NEWLINE);
         }
@@ -185,9 +222,10 @@ public class FlowNetwork {
      * @param args the command-line arguments
      */
     public static void main(String[] args) {
-        In in = new In(args[0]);
-        FlowNetwork G = new FlowNetwork(in);
-        StdOut.println(G);
+        try (In in = new In(args[0])) {
+            FlowNetwork G = new FlowNetwork(in);
+            StdOut.println(G);
+        }
     }
 
 }

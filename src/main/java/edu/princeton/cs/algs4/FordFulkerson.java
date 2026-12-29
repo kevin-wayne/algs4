@@ -2,7 +2,7 @@
  *  Compilation:  javac FordFulkerson.java
  *  Execution:    java FordFulkerson V E
  *  Dependencies: FlowNetwork.java FlowEdge.java Queue.java
- *  Data files:   https://algs4.cs.princeton.edu/65maxflow/tinyFN.txt
+ *  Data files:   https://algs4.cs.princeton.edu/64maxflow/tinyFN.txt
  *
  *  Ford-Fulkerson algorithm for computing a max flow and
  *  a min cut using shortest augmenting path rule.
@@ -13,22 +13,22 @@ package edu.princeton.cs.algs4;
 
 /**
  *  The {@code FordFulkerson} class represents a data type for computing a
- *  <em>maximum st-flow</em> and <em>minimum st-cut</em> in a flow
- *  network.
+ *  <em>maximum st-flow</em> (maxflow) and a <em>minimum st-cut</em> (mincut)
+ *  in a flow network.
  *  <p>
  *  This implementation uses the <em>Ford-Fulkerson</em> algorithm with
  *  the <em>shortest augmenting path</em> heuristic.
  *  The constructor takes <em>O</em>(<em>E V</em> (<em>E</em> + <em>V</em>))
  *  time, where <em>V</em> is the number of vertices and <em>E</em> is
- *  the number of edges. In practice, the algorithm will run much faster.
+ *  the number of edges. In practice, the algorithm runs much faster.
  *  The {@code inCut()} and {@code value()} methods take &Theta;(1) time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the network).
  *  <p>
- *  This correctly computes the maxflow and mincut if all arithmetic
+ *  This code correctly computes the maxflow and mincut if all arithmetic
  *  performed is without floating-point rounding error or arithmetic
- *  overflow. This is guaranteed to be the case if all edge capacities
- *  and initial flow values are integers and the value of the maxflow
- *  does not exceed 2<sup>52</sup>.
+ *  overflow. A sufficient condition is that all edge capacities and
+ *  initial flows are integers and the sum of all edge capacities
+ *  is at most 2<sup>52</sup>.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/64maxflow">Section 6.4</a> of
@@ -48,6 +48,14 @@ public class FordFulkerson {
     /**
      * Compute a maximum flow and minimum cut in the network {@code G}
      * from vertex {@code s} to vertex {@code t}.
+     * <p>
+     * The initial flow must be feasible. The feasibility check uses
+     * an absolute tolerance of {@value #FLOATING_POINT_EPSILON}
+     * and may fail to detect small violations of flow conservation.
+     * <p>
+     * The constructor modifies the flow on the edges of {@code G}
+     * in place. If the maximum flow is unbounded, some flow values
+     * may have been modified before the exception is thrown.
      *
      * @param  G the flow network
      * @param  s the source vertex
@@ -55,23 +63,29 @@ public class FordFulkerson {
      * @throws IllegalArgumentException unless {@code 0 <= s < V}
      * @throws IllegalArgumentException unless {@code 0 <= t < V}
      * @throws IllegalArgumentException if {@code s == t}
-     * @throws IllegalArgumentException if initial flow is infeasible
+     * @throws IllegalArgumentException if the initial flow fails the feasibility check
+     * @throws ArithmeticException if the maximum flow is unbounded,
+     *         i.e., if there is a directed path from {@code s} to {@code t}
+     *         consisting entirely of edges of infinite capacity
      */
     public FordFulkerson(FlowNetwork G, int s, int t) {
         V = G.V();
         validate(s);
         validate(t);
         if (s == t)               throw new IllegalArgumentException("Source equals sink");
+        value = excess(G, t);
         if (!isFeasible(G, s, t)) throw new IllegalArgumentException("Initial flow is infeasible");
 
         // while there exists an augmenting path, use it
-        value = excess(G, t);
         while (hasAugmentingPath(G, s, t)) {
 
             // compute bottleneck capacity
             double bottle = Double.POSITIVE_INFINITY;
             for (int v = t; v != s; v = edgeTo[v].other(v)) {
                 bottle = Math.min(bottle, edgeTo[v].residualCapacityTo(v));
+            }
+            if (bottle == Double.POSITIVE_INFINITY) {
+                throw new ArithmeticException("Maximum flow is unbounded");
             }
 
             // augment flow
@@ -154,13 +168,14 @@ public class FordFulkerson {
     private double excess(FlowNetwork G, int v) {
         double excess = 0.0;
         for (FlowEdge e : G.adj(v)) {
+            if (e.from() == e.to()) continue;  // ignore any self loops
             if (v == e.from()) excess -= e.flow();
             else               excess += e.flow();
         }
         return excess;
     }
 
-    // return excess flow at vertex v
+    // check whether the flow is feasible
     private boolean isFeasible(FlowNetwork G, int s, int t) {
 
         // check that capacity constraints are satisfied
@@ -181,7 +196,7 @@ public class FordFulkerson {
         }
         if (Math.abs(value - excess(G, t)) > FLOATING_POINT_EPSILON) {
             System.err.println("Excess at sink   = " + excess(G, t));
-            System.err.println("Max flow         = " + value);
+            System.err.println("Maxflow value    = " + value);
             return false;
         }
         for (int v = 0; v < G.V(); v++) {
@@ -225,7 +240,7 @@ public class FordFulkerson {
         }
 
         if (Math.abs(mincutValue - value) > FLOATING_POINT_EPSILON) {
-            System.err.println("Max flow value = " + value + ", min cut value = " + mincutValue);
+            System.err.println("Maxflow value = " + value + ", mincut value = " + mincutValue);
             return false;
         }
 
@@ -249,7 +264,7 @@ public class FordFulkerson {
 
         // compute maximum flow and minimum cut
         FordFulkerson maxflow = new FordFulkerson(G, s, t);
-        StdOut.println("Max flow from " + s + " to " + t);
+        StdOut.println("Maxflow from " + s + " to " + t);
         for (int v = 0; v < G.V(); v++) {
             for (FlowEdge e : G.adj(v)) {
                 if ((v == e.from()) && e.flow() > 0)
@@ -257,14 +272,14 @@ public class FordFulkerson {
             }
         }
 
-        // print min-cut
-        StdOut.print("Min cut: ");
+        // print mincut
+        StdOut.print("Mincut: ");
         for (int v = 0; v < G.V(); v++) {
             if (maxflow.inCut(v)) StdOut.print(v + " ");
         }
         StdOut.println();
 
-        StdOut.println("Max flow value = " +  maxflow.value());
+        StdOut.println("Maxflow value = " +  maxflow.value());
     }
 
 }
