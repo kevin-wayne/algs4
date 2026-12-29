@@ -45,10 +45,10 @@ package edu.princeton.cs.algs4;
  *  <p>
  *  This implementation uses a <em>singly linked list</em> and
  *  <em>sequential search</em>.
- *  The <em>put</em> and <em>delete</em> operations take &Theta;(<em>n</em>).
- *  The <em>get</em> and <em>contains</em> operations takes &Theta;(<em>n</em>)
- *  time in the worst case.
- *  The <em>size</em>, and <em>is-empty</em> operations take &Theta;(1) time.
+ *  The <em>put</em>, <em>get</em>, <em>contains</em>, and <em>remove</em>
+ *  operations each take &Theta;(<em>n</em>) time in the worst case,
+ *  where <em>n</em> is the number of key-value pairs in the symbol table.
+ *  The <em>size</em> and <em>is-empty</em> operations take &Theta;(1) time.
  *  Construction takes &Theta;(1) time.
  *  <p>
  *  For additional documentation, see
@@ -57,6 +57,9 @@ package edu.princeton.cs.algs4;
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
+ *
+ *  @param <Key> the type of keys in this symbol table
+ *  @param <Value> the type of values in this symbol table
  */
 public class SequentialSearchST<Key, Value> {
     private int n;           // number of key-value pairs

@@ -48,9 +48,10 @@ package edu.princeton.cs.algs4;
  *  This implementation uses <em>quick find</em>.
  *  The constructor takes &Theta;(<em>n</em>) time, where <em>n</em>
  *  is the number of sites.
- *  The <em>find</em>, <em>connected</em>, and <em>count</em>
- *  operations take &Theta;(1) time; the <em>union</em> operation
- *  takes &Theta;(<em>n</em>) time.
+ *  The <em>find</em>, <em>connected</em>, and <em>count</em> operations
+ *  take &Theta;(1) time. The <em>union</em> operation takes &Theta;(<em>n</em>)
+ *  time when it merges two different components and &Theta;(1) time when
+ *  the two elements are already in the same component.
  *  <p>
  *  For alternative implementations of the same API, see
  *  {@link UF}, {@link QuickUnionUF}, and {@link WeightedQuickUnionUF}.
@@ -75,6 +76,9 @@ public class QuickFindUF {
      * @throws IllegalArgumentException if {@code n < 0}
      */
     public QuickFindUF(int n) {
+        if (n < 0) {
+            throw new IllegalArgumentException("number of elements must be nonnegative");
+        }
         count = n;
         id = new int[n];
         for (int i = 0; i < n; i++)
@@ -84,7 +88,7 @@ public class QuickFindUF {
     /**
      * Returns the number of sets.
      *
-     * @return the number of sets (between {@code 1} and {@code n})
+     * @return the number of sets
      */
     public int count() {
         return count;

@@ -1,7 +1,7 @@
 /******************************************************************************
  *  Compilation:  javac ThreeSumFast.java
  *  Execution:    java ThreeSumFast input.txt
- *  Dependencies: StdOut.java In.java Stopwatch.java
+ *  Dependencies: StdOut.java In.java
  *  Data files:   https://algs4.cs.princeton.edu/14analysis/1Kints.txt
  *                https://algs4.cs.princeton.edu/14analysis/2Kints.txt
  *                https://algs4.cs.princeton.edu/14analysis/4Kints.txt
@@ -70,8 +70,10 @@ public class ThreeSumFast {
     }
 
     /**
-     * Prints to standard output the (i, j, k) with {@code i < j < k}
-     * such that {@code a[i] + a[j] + a[k] == 0}.
+     * Prints one line for each triple of indices {@code i < j < k} such
+     * that {@code a[i] + a[j] + a[k] == 0}. Each line contains the three
+     * values {@code a[i]}, {@code a[j]}, and {@code a[k]}.
+     * This method sorts the argument array in place.
      *
      * @param a the array of integers
      * @throws IllegalArgumentException if the array contains duplicate integers
@@ -91,10 +93,12 @@ public class ThreeSumFast {
     /**
      * Returns the number of triples (i, j, k) with {@code i < j < k}
      * such that {@code a[i] + a[j] + a[k] == 0}.
+     * This method sorts the argument array in place.
      *
      * @param a the array of integers
      * @return the number of triples (i, j, k) with {@code i < j < k}
      * such that {@code a[i] + a[j] + a[k] == 0}
+     * @throws IllegalArgumentException if the array contains duplicate integers
      */
     public static int count(int[] a) {
         int n = a.length;
@@ -111,15 +115,16 @@ public class ThreeSumFast {
     }
 
     /**
-     * Reads in a sequence of distinct integers from a file, specified as a command-line argument;
-     * counts the number of triples sum to exactly zero; prints out the time to perform
-     * the computation.
+     * Reads distinct integers from the file specified as a command-line argument
+     * and prints the number of triples that sum to zero.
      *
      * @param args the command-line arguments
      */
     public static void main(String[] args)  {
-        In in = new In(args[0]);
-        int[] a = in.readAllInts();
+        int[] a;
+        try (In in = new In(args[0])) {
+            a = in.readAllInts();
+        }
         int count = count(a);
         StdOut.println(count);
     }

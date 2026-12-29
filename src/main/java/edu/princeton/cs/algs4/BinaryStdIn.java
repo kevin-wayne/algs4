@@ -13,8 +13,10 @@
 package edu.princeton.cs.algs4;
 
 import java.io.BufferedInputStream;
+import java.io.InputStream;
 import java.io.IOException;
 import java.util.NoSuchElementException;
+import java.io.UncheckedIOException;
 
 /**
  *  The <code>BinaryStdIn</code> class provides static methods for reading
@@ -32,28 +34,29 @@ import java.util.NoSuchElementException;
  *  The client should not intermix calls to {@code BinaryStdIn} with calls
  *  to {@code StdIn} or {@code System.in};
  *  otherwise unexpected behavior will result.
+ *  <p>
+ *  If a read fails because of an I/O error, the method throws an
+ *  {@link UncheckedIOException} with the original exception as its cause.
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
  */
 public final class BinaryStdIn {
-    private static final int EOF = -1;      // end of file
+    private static final int EOF = -1;         // end of file
 
-    private static BufferedInputStream in;  // input stream
-    private static int buffer;              // one character buffer
-    private static int n;                   // number of bits left in buffer
-    private static boolean isInitialized;   // has BinaryStdIn been called for first time?
+    private static BufferedInputStream in;     // input stream
+    private static int buffer;                 // one character buffer
+    private static int n;                      // number of bits left in buffer
+    private static InputStream standardInput;  // stream most recently wrapped
 
     // don't instantiate
     private BinaryStdIn() { }
 
-    // fill buffer
+    // Set up the stream without reading from it.
     private static void initialize() {
-        in = new BufferedInputStream(System.in);
-        buffer = 0;
+        standardInput = System.in;
+        in = new BufferedInputStream(standardInput);
         n = 0;
-        fillBuffer();
-        isInitialized = true;
     }
 
     private static void fillBuffer() {
@@ -62,32 +65,54 @@ public final class BinaryStdIn {
             n = 8;
         }
         catch (IOException e) {
-            System.out.println("EOF");
-            buffer = EOF;
-            n = -1;
+            throw new UncheckedIOException("could not read from standard input", e);
         }
     }
 
-   /**
-     * Close this input stream and release any associated system resources.
+    /**
+     * Returns true if standard input is open.
+     * Reaching the end of the input does not close the stream.
+     *
+     * @return {@code true} if standard input is open;
+     *         {@code false} otherwise
+     */
+    public static boolean isOpen() {
+        if (in != null) return true;             // already initialized
+        if (standardInput == null) return true;  // never initialized
+        return standardInput != System.in;       // new standard input stream
+    }
+
+    /**
+     * Closes standard input, even if no bits have been read.
+     * The input is then treated as empty until a different stream
+     * is installed using {@link System#setIn(InputStream)}.
+     *
+     * @throws IllegalStateException if standard input cannot be closed
      */
     public static void close() {
-        if (!isInitialized) initialize();
+        if (!isOpen()) return;
+        if (in == null) initialize();
         try {
             in.close();
-            isInitialized = false;
         }
         catch (IOException ioe) {
             throw new IllegalStateException("Could not close BinaryStdIn", ioe);
         }
+        finally {
+            in = null;
+        }
     }
 
-   /**
-     * Returns true if standard input is empty.
-     * @return true if and only if standard input is empty
+    /**
+     * Returns true if standard input is empty or closed.
+     *
+     * @return {@code true} if standard input is empty or closed;
+     *         {@code false} otherwise
      */
     public static boolean isEmpty() {
-        if (!isInitialized) initialize();
+        if (!isOpen()) return true;
+        if (in == null) initialize();
+        if (n == 0) fillBuffer();
         return buffer == EOF;
     }
 
@@ -101,7 +126,6 @@ public final class BinaryStdIn {
         if (isEmpty()) throw new NoSuchElementException("Reading from empty input stream");
         n--;
         boolean bit = ((buffer >> n) & 1) == 1;
-        if (n == 0) fillBuffer();
         return bit;
     }
 
@@ -118,9 +142,8 @@ public final class BinaryStdIn {
 
         // special case when aligned byte
         if (n == 8) {
-            int x = buffer;
-            fillBuffer();
-            return (char) (x & 0xff);
+            n = 0;
+            return (char) (buffer & 0xff);
         }
 
         // combine last n bits of current buffer with first 8-n bits of new buffer

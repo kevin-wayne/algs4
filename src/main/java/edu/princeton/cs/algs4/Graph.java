@@ -6,8 +6,7 @@
  *                https://algs4.cs.princeton.edu/41graph/mediumG.txt
  *                https://algs4.cs.princeton.edu/41graph/largeG.txt
  *
- *  A graph, implemented using an array of sets.
- *  Parallel edges and self-loops allowed.
+ *  An undirected graph, implemented using a vertex-indexed array of bags.
  *
  *  % java Graph tinyG.txt
  *  13 vertices, 13 edges
@@ -54,9 +53,10 @@ import java.util.NoSuchElementException;
  *  is a vertex-indexed array of {@link Bag} objects.
  *  It uses &Theta;(<em>E</em> + <em>V</em>) space, where <em>E</em> is
  *  the number of edges and <em>V</em> is the number of vertices.
- *  All instance methods take &Theta;(1) time. (Though, iterating over
- *  the vertices returned by {@link #adj(int)} takes time proportional
- *  to the degree of the vertex.)
+ *  The {@code toString()} and {@code toDot()} methods take
+ *  &Theta;(<em>V</em> + <em>E</em>) time. Each other instance method
+ *  takes &Theta;(1) time. Iterating over the vertices returned by
+ *  {@link #adj(int)} takes time proportional to the degree of the vertex.
  *  Constructing an empty graph with <em>V</em> vertices takes
  *  &Theta;(<em>V</em>) time; constructing a graph with <em>E</em> edges
  *  and <em>V</em> vertices takes &Theta;(<em>E</em> + <em>V</em>) time.
@@ -77,9 +77,8 @@ public class Graph {
 
     /**
      * Initializes an empty graph with {@code V} vertices and 0 edges.
-     * param V the number of vertices
      *
-     * @param  V number of vertices
+     * @param  V the number of vertices
      * @throws IllegalArgumentException if {@code V < 0}
      */
     public Graph(int V) {
@@ -136,9 +135,12 @@ public class Graph {
      * @throws IllegalArgumentException if {@code graph} is {@code null}
      */
     public Graph(Graph graph) {
+        if (graph == null) throw new IllegalArgumentException("argument is null");
         this.V = graph.V();
         this.E = graph.E();
-        if (V < 0) throw new IllegalArgumentException("Number of vertices must be non-negative");
+        if (V < 0) {
+            throw new IllegalArgumentException("Number of vertices must be non-negative");
+        }
 
         // update adjacency lists
         adj = (Bag<Integer>[]) new Bag[V];
@@ -283,6 +285,11 @@ public class Graph {
                 }
             }
         }
+
+        // include all vertices (in case there are vertices of degree 0)
+        for (int v = 0; v < V; v++) {
+            s.append(v).append(';').append(NEWLINE);
+        }
         s.append("}" + NEWLINE);
         return s.toString();
     }
@@ -293,9 +300,10 @@ public class Graph {
      * @param args the command-line arguments
      */
     public static void main(String[] args) {
-        In in = new In(args[0]);
-        Graph graph = new Graph(in);
-        StdOut.println(graph);
+        try (In in = new In(args[0])) {
+            Graph graph = new Graph(in);
+            StdOut.println(graph);
+        }
     }
 
 }

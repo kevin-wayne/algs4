@@ -23,8 +23,8 @@
  *  0 to 7 ( 0.60)  0->2  0.26   2->7  0.34
  *
  *  % java BellmanFordSP tinyEWDnc.txt 0
- *  4->5  0.35
  *  5->4 -0.66
+ *  4->5  0.35
  *
  *
  ******************************************************************************/
@@ -33,28 +33,33 @@ package edu.princeton.cs.algs4;
 
 /**
  *  The {@code BellmanFordSP} class represents a data type for solving the
- *  single-source shortest paths problem in edge-weighted digraphs with
- *  no negative cycles.
- *  The edge weights can be positive, negative, or zero.
+ *  single-source shortest paths problem in edge-weighted digraphs.
+ *  The edge weights must be finite and can be positive, negative, or zero.
  *  This class finds either a shortest path from the source vertex <em>s</em>
- *  to every other vertex or a negative cycle reachable from the source vertex.
+ *  to every reachable vertex or a negative cycle reachable from <em>s</em>.
  *  <p>
  *  This implementation uses a queue-based implementation of
  *  the Bellman-Ford-Moore algorithm.
  *  The constructor takes &Theta;(<em>E</em> <em>V</em>) time
  *  in the worst case, where <em>V</em> is the number of vertices and
  *  <em>E</em> is the number of edges. In practice, it performs much better.
- *  Each instance method takes &Theta;(1) time.
+ *  The {@code pathTo()} method takes time proportional to the number of
+ *  vertices in the returned path, or constant time if no path exists.
+ *  Each other instance method takes constant time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the
  *  edge-weighted digraph).
  *  <p>
- *  This correctly computes shortest paths if all arithmetic performed is
- *  without floating-point rounding error or arithmetic overflow.
- *  This is the case if all edge weights are integers and if none of the
- *  intermediate results exceeds 2<sup>52</sup>. Since all intermediate
- *  results are sums of edge weights, they are bounded by <em>V C</em>,
- *  where <em>V</em> is the number of vertices and <em>C</em> is the maximum
- *  absolute value of any edge weight.
+ *  If all edge weights are integers and every finite intermediate path sum
+ *  has absolute value at most 2<sup>52</sup>, this implementation correctly
+ *  computes shortest paths or detects a negative cycle reachable from the source.
+ *  If no negative cycle is reachable from the source, every finite
+ *  intermediate path sum has absolute value at most <em>V C</em> in
+ *  exact arithmetic, where <em>V</em> is the number of vertices and
+ *  <em>C</em> is the maximum absolute value of any edge weight.
+ *  With noninteger weights, the absolute tolerance used in relaxation can
+ *  suppress a genuine improvement even when the path sums are exactly representable.
+ *  For example, on a one-vertex graph with a self-loop of weight
+ *  &minus;2<sup>&minus;47</sup>, the algorithm misses the negative cycle.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/44sp">Section 4.4</a> of
@@ -71,15 +76,15 @@ public class BellmanFordSP {
     private DirectedEdge[] edgeTo;         // edgeTo[v] = last edge on shortest s->v path
     private boolean[] onQueue;             // onQueue[v] = is v currently on the queue?
     private Queue<Integer> queue;          // queue of vertices to relax
-    private int cost;                      // number of calls to relax()
     private Iterable<DirectedEdge> cycle;  // negative cycle (or null if no such cycle)
 
     /**
-     * Computes a shortest paths tree from {@code s} to every other vertex in
-     * the edge-weighted {@code digraph}.
-     * @param digraph the acyclic digraph
+     * Computes a shortest path from {@code s} to every reachable vertex
+     * or finds a negative cycle reachable from {@code s}.
+     * @param digraph the edge-weighted digraph
      * @param s the source vertex
      * @throws IllegalArgumentException unless {@code 0 <= s < V}
+     * @throws IllegalArgumentException if an edge weight is infinite
      */
     public BellmanFordSP(EdgeWeightedDigraph digraph, int s) {
         distTo  = new double[digraph.V()];
@@ -87,17 +92,34 @@ public class BellmanFordSP {
         onQueue = new boolean[digraph.V()];
         for (int v = 0; v < digraph.V(); v++)
             distTo[v] = Double.POSITIVE_INFINITY;
+
+
+        validateEdgeWeights(digraph);
+        validateVertex(s);
+
         distTo[s] = 0.0;
 
         // Bellman-Ford algorithm
         queue = new Queue<Integer>();
         queue.enqueue(s);
         onQueue[s] = true;
+
+        int edgesUntilCheck = digraph.V();
         while (!queue.isEmpty() && !hasNegativeCycle()) {
             int v = queue.dequeue();
             onQueue[v] = false;
             relax(digraph, v);
+
+            // check for a negative cycle after examining at least V edges
+            edgesUntilCheck -= digraph.outdegree(v);
+            if (edgesUntilCheck <= 0) {
+                findNegativeCycle();
+                edgesUntilCheck = digraph.V();
+            }
         }
+
+        // check for a negative cycle one last time
+        if (!hasNegativeCycle()) findNegativeCycle();
 
         assert check(digraph, s);
     }
@@ -113,10 +135,6 @@ public class BellmanFordSP {
                     queue.enqueue(w);
                     onQueue[w] = true;
                 }
-            }
-            if (++cost % digraph.V() == 0) {
-                findNegativeCycle();
-                if (hasNegativeCycle()) return;  // found a negative cycle
             }
         }
     }
@@ -140,16 +158,32 @@ public class BellmanFordSP {
         return cycle;
     }
 
-    // by finding a cycle in predecessor graph
+    // find a cycle by following predecessor edges backward
     private void findNegativeCycle() {
         int V = edgeTo.length;
-        EdgeWeightedDigraph spt = new EdgeWeightedDigraph(V);
+        int[] root = new int[V];
         for (int v = 0; v < V; v++)
-            if (edgeTo[v] != null)
-                spt.addEdge(edgeTo[v]);
+            root[v] = -1;
 
-        EdgeWeightedDirectedCycle finder = new EdgeWeightedDirectedCycle(spt);
-        cycle = finder.cycle();
+        for (int s = 0; s < V; s++) {
+            int v = s;
+            while (edgeTo[v] != null && root[v] == -1) {
+                root[v] = s;
+                v = edgeTo[v].from();
+            }
+
+            // a vertex visited twice in this search is on a cycle
+            if (root[v] == s) {
+                Stack<DirectedEdge> edges = new Stack<DirectedEdge>();
+                int w = v;
+                do {
+                    edges.push(edgeTo[w]);
+                    w = edgeTo[w].from();
+                } while (w != v);
+                cycle = edges;
+                return;
+            }
+        }
     }
 
     /**
@@ -163,8 +197,9 @@ public class BellmanFordSP {
      */
     public double distTo(int v) {
         validateVertex(v);
-        if (hasNegativeCycle())
+        if (hasNegativeCycle()) {
             throw new UnsupportedOperationException("Negative cost cycle exists");
+        }
         return distTo[v];
     }
 
@@ -174,9 +209,14 @@ public class BellmanFordSP {
      * @return {@code true} if there is a path from the source vertex
      *         {@code s} to vertex {@code v}, and {@code false} otherwise
      * @throws IllegalArgumentException unless {@code 0 <= v < V}
+     * @throws UnsupportedOperationException if there is a negative cost cycle
+     *         reachable from the source vertex {@code s}
      */
     public boolean hasPathTo(int v) {
         validateVertex(v);
+        if (hasNegativeCycle()) {
+            throw new UnsupportedOperationException("Negative cost cycle exists");
+        }
         return distTo[v] < Double.POSITIVE_INFINITY;
     }
 
@@ -205,63 +245,146 @@ public class BellmanFordSP {
     // (i) there exists a negative cycle reachable from s
     //     or
     // (ii)  for all edges e = v->w:            distTo[w] <= distTo[v] + e.weight()
-    // (ii') for all edges e = v->w on the SPT: distTo[w] == distTo[v] + e.weight()
+    // (ii') for all edges e = v->w on the SPT: distTo[w] = distTo[v] + e.weight()
+    // to account for floating-point roundoff error, we check weaker versions of (ii) and (ii')
     private boolean check(EdgeWeightedDigraph digraph, int s) {
 
-        // has a negative cycle
+        // check that the reported cycle is reachable from s and has negative weight
         if (hasNegativeCycle()) {
+
+            // mark the vertices reachable from s
+            boolean[] marked = new boolean[digraph.V()];
+            Stack<Integer> stack = new Stack<Integer>();
+            marked[s] = true;
+            stack.push(s);
+            while (!stack.isEmpty()) {
+                int v = stack.pop();
+                for (DirectedEdge e : digraph.adj(v)) {
+                    int w = e.to();
+                    if (!marked[w]) {
+                        marked[w] = true;
+                        stack.push(w);
+                    }
+                }
+            }
+
+            boolean[] seen = new boolean[digraph.V()];
+            DirectedEdge first = null;
+            DirectedEdge last = null;
             double weight = 0.0;
             for (DirectedEdge e : negativeCycle()) {
+                if (e == null) {
+                    System.err.println("null edge on negative cycle");
+                    return false;
+                }
+                int v = e.from();
+                if (v < 0 || v >= digraph.V()) {
+                    System.err.println("invalid vertex " + v + " on negative cycle");
+                    return false;
+                }
+                if (!marked[v]) {
+                    System.err.println("vertex " + v + " on negative cycle is unreachable from " + s);
+                    return false;
+                }
+                if (seen[v]) {
+                    System.err.println("repeated vertex " + v + " on negative cycle");
+                    return false;
+                }
+                seen[v] = true;
+
+                // check that e belongs to the digraph
+                boolean found = false;
+                for (DirectedEdge f : digraph.adj(v)) {
+                    if (e == f) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    System.err.println("edge " + e + " is not in the digraph");
+                    return false;
+                }
+
+                // check that consecutive edges are incident
+                if (first == null) first = e;
+                else if (last.to() != v) {
+                    System.err.println("edges " + last + " and " + e + " are not consecutive");
+                    return false;
+                }
+                last = e;
                 weight += e.weight();
             }
-            if (weight >= 0.0) {
+
+            if (first == null || last.to() != first.from()) {
+                System.err.println("reported negative cycle is empty or does not close");
+                return false;
+            }
+            if (!(weight < 0.0)) {
                 System.err.println("error: weight of negative cycle = " + weight);
                 return false;
             }
         }
+
 
         // no negative cycle reachable from source
         else {
 
             // check that distTo[v] and edgeTo[v] are consistent
             if (distTo[s] != 0.0 || edgeTo[s] != null) {
-                System.err.println("distanceTo[s] and edgeTo[s] inconsistent");
+                System.err.println("distTo[s] and edgeTo[s] inconsistent");
                 return false;
             }
+
+            // follow the predecessor edges forward from s
+            boolean[] marked = new boolean[digraph.V()];
+            Stack<Integer> stack = new Stack<Integer>();
+            marked[s] = true;
+            stack.push(s);
+            while (!stack.isEmpty()) {
+                int v = stack.pop();
+                for (DirectedEdge e : digraph.adj(v)) {
+                    int w = e.to();
+                    if (e == edgeTo[w] && !marked[w]) {
+                        marked[w] = true;
+                        stack.push(w);
+                    }
+                }
+            }
+
+            // check that the tree spans exactly the vertices with finite distance
             for (int v = 0; v < digraph.V(); v++) {
-                if (v == s) continue;
-                if (edgeTo[v] == null && distTo[v] != Double.POSITIVE_INFINITY) {
-                    System.err.println("distTo[] and edgeTo[] inconsistent");
+                if (marked[v]) {
+                    if (!Double.isFinite(distTo[v])) return false;
+                }
+                else if (edgeTo[v] != null || distTo[v] != Double.POSITIVE_INFINITY) {
                     return false;
                 }
             }
 
-            // check that all edges e = v->w satisfy distTo[w] <= distTo[v] + e.weight()
+            // check that all edges e = v->w satisfy distTo[w] <= distTo[v] + e.weight() + EPSILON
             for (int v = 0; v < digraph.V(); v++) {
                 for (DirectedEdge e : digraph.adj(v)) {
                     int w = e.to();
-                    if (distTo[v] + e.weight() < distTo[w]) {
+                    if (distTo[w] > distTo[v] + e.weight() + EPSILON) {
                         System.err.println("edge " + e + " not relaxed");
                         return false;
                     }
                 }
             }
 
-            // check that all edges e = v->w on SPT satisfy distTo[w] == distTo[v] + e.weight()
+            // check that all edges e = v->w on SPT satisfy distTo[w] >= distTo[v] + e.weight()
             for (int w = 0; w < digraph.V(); w++) {
                 if (edgeTo[w] == null) continue;
                 DirectedEdge e = edgeTo[w];
                 int v = e.from();
                 if (w != e.to()) return false;
-                if (distTo[v] + e.weight() != distTo[w]) {
+                if (distTo[v] + e.weight() > distTo[w]) {
                     System.err.println("edge " + e + " on shortest path not tight");
                     return false;
                 }
             }
         }
 
-        StdOut.println("Satisfies optimality conditions");
-        StdOut.println();
         return true;
     }
 
@@ -270,6 +393,17 @@ public class BellmanFordSP {
         int V = distTo.length;
         if (v < 0 || v >= V)
             throw new IllegalArgumentException("vertex " + v + " is not between 0 and " + (V-1));
+    }
+
+    // throw an IllegalArgumentException if any edge weight is infinite
+    private static void validateEdgeWeights(EdgeWeightedDigraph digraph) {
+        for (int v = 0; v < digraph.V(); v++) {
+            for (DirectedEdge e : digraph.adj(v)) {
+                if (!Double.isFinite(e.weight())) {
+                    throw new IllegalArgumentException("edge " + e + " must have finite weight");
+                }
+            }
+        }
     }
 
     /**
@@ -301,7 +435,7 @@ public class BellmanFordSP {
                     StdOut.println();
                 }
                 else {
-                    StdOut.printf("%d to %d           no path\n", s, v);
+                    StdOut.printf("%d to %d           no directed path\n", s, v);
                 }
             }
         }

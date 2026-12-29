@@ -11,6 +11,7 @@
 
 package edu.princeton.cs.algs4;
 
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.TreeMap;
@@ -31,10 +32,10 @@ import java.util.TreeMap;
  *  value associated with a key to {@code null} is equivalent to deleting the key
  *  from the symbol table.
  *  <p>
- *  It requires that
- *  the key type implements the {@code Comparable} interface and calls the
- *  {@code compareTo()} and method to compare two keys. It does not call either
- *  {@code equals()} or {@code hashCode()}.
+ *  The key type must implement {@code Comparable}.
+ *  Two keys are treated as equal if {@code compareTo()} returns zero.
+ *  This implementation does not use {@code equals()} or {@code hashCode()}
+ *  to compare keys.
  *  <p>
  *  This implementation uses a <em>red-black BST</em>.
  *  The <em>put</em>, <em>get</em>, <em>contains</em>, <em>remove</em>,
@@ -122,7 +123,7 @@ public class ST<Key extends Comparable<Key>, Value> implements Iterable<Key> {
     }
 
     /**
-     * Returns true if this symbol table contain the given key.
+     * Returns true if this symbol table contains the given key.
      *
      * @param  key the key
      * @return {@code true} if this symbol table contains {@code key} and
@@ -155,6 +156,7 @@ public class ST<Key extends Comparable<Key>, Value> implements Iterable<Key> {
     /**
      * Returns all keys in this symbol table in ascending order,
      * as an {@code Iterable}.
+     * The iterator does not support {@code remove()}.
      * <p>
      * To iterate over all of the keys in the symbol table named {@code st},
      * use the foreach notation: {@code for (Key key : st.keys())}.
@@ -162,13 +164,14 @@ public class ST<Key extends Comparable<Key>, Value> implements Iterable<Key> {
      * @return all keys in this symbol table in ascending order
      */
     public Iterable<Key> keys() {
-        return st.keySet();
+        return Collections.unmodifiableSet(st.keySet());
     }
 
     /**
      * Returns all keys in this symbol table in ascending order.
      * To iterate over all of the keys in a symbol table named {@code st}, use the
      * foreach notation: {@code for (Key key : st)}.
+     * The iterator does not support {@code remove()}.
      * <p>
      * This method is provided for backward compatibility with the version from
      * <em>Introduction to Programming in Java: An Interdisciplinary Approach.</em>
@@ -178,7 +181,7 @@ public class ST<Key extends Comparable<Key>, Value> implements Iterable<Key> {
      */
     @Deprecated
     public Iterator<Key> iterator() {
-        return st.keySet().iterator();
+        return keys().iterator();
     }
 
     /**

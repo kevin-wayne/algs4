@@ -1,10 +1,9 @@
 /******************************************************************************
  *  Compilation:  javac DijkstraAllPairsSP.java
- *  Execution:    none
+ *  Execution:    java DijkstraAllPairsSP filename.txt
  *  Dependencies: EdgeWeightedDigraph.java Dijkstra.java
  *
  *  Dijkstra's algorithm run from each vertex.
- *  Takes time proportional to E V log V and space proportional to EV.
  *
  *  % java DijkstraAllPairsSP tinyEWD.txt
  *
@@ -15,15 +14,22 @@ package edu.princeton.cs.algs4;
 /**
  *  The {@code DijkstraAllPairsSP} class represents a data type for solving the
  *  all-pairs shortest paths problem in edge-weighted digraphs
- *  where the edge weights are non-negative.
+ *  where the edge weights are finite and nonnegative.
  *  <p>
  *  This implementation runs Dijkstra's algorithm from each vertex.
- *  The constructor takes &Theta;(<em>V</em> (<em>E</em> log <em>V</em>)) time
- *  in the worst case, where <em>V</em> is the number of vertices and
- *  <em>E</em> is the number of edges.
- *  Each instance method takes &Theta;(1) time.
+ *  The constructor takes O(<em>V</em><sup>2</sup> + <em>V E</em> log(<em>V</em>))
+ *  time in the worst case, where <em>V</em> is the number of vertices
+ *  and <em>E</em> is the number of edges.
+ *  The {@link #path(int, int)} method takes time proportional to the number of
+ *  vertices in the returned path, or constant time if no path exists.
+ *  Each other instance method takes constant time.
  *  It uses &Theta;(<em>V</em><sup>2</sup>) extra space (not including the
  *  edge-weighted digraph).
+ *  <p>
+ *  As in {@link DijkstraSP}, shortest paths are computed correctly if
+ *  all arithmetic is performed without floating-point rounding error or
+ *  overflow. If the computed weight of every path from one vertex to
+ *  another overflows, the destination is reported as unreachable.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/44sp">Section 4.4</a> of
@@ -36,11 +42,10 @@ public class DijkstraAllPairsSP {
     private DijkstraSP[] all;
 
     /**
-     * Computes a shortest paths tree from each vertex to every other vertex in
-     * the edge-weighted digraph {@code G}.
+     * Computes a shortest-paths tree from each vertex in the
+     * edge-weighted digraph {@code G}.
      * @param G the edge-weighted digraph
-     * @throws IllegalArgumentException if an edge weight is negative
-     * @throws IllegalArgumentException unless {@code 0 <= s < V}
+     * @throws IllegalArgumentException if an edge weight is negative or infinite
      */
     public DijkstraAllPairsSP(EdgeWeightedDigraph G) {
         all  = new DijkstraSP[G.V()];
@@ -116,7 +121,7 @@ public class DijkstraAllPairsSP {
         DijkstraAllPairsSP spt = new DijkstraAllPairsSP(G);
 
         // print all-pairs shortest path distances
-        StdOut.printf("  ");
+        StdOut.printf("%5s", "");
         for (int v = 0; v < G.V(); v++) {
             StdOut.printf("%6d ", v);
         }
@@ -125,7 +130,7 @@ public class DijkstraAllPairsSP {
             StdOut.printf("%3d: ", v);
             for (int w = 0; w < G.V(); w++) {
                 if (spt.hasPath(v, w)) StdOut.printf("%6.2f ", spt.dist(v, w));
-                else StdOut.printf("  Inf ");
+                else StdOut.printf("%6s ", "Inf");
             }
             StdOut.println();
         }

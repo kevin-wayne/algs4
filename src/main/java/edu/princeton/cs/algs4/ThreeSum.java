@@ -15,12 +15,15 @@
  *  (ignoring integer overflow).
  *
  *  % java ThreeSum 1Kints.txt
+ *  elapsed time = ...
  *  70
  *
  *  % java ThreeSum 2Kints.txt
+ *  elapsed time = ...
  *  528
  *
  *  % java ThreeSum 4Kints.txt
+ *  elapsed time = ...
  *  4039
  *
  ******************************************************************************/
@@ -32,8 +35,9 @@ package edu.princeton.cs.algs4;
  *  and printing the number of triples in an array of integers that sum to 0
  *  (ignoring integer overflow).
  *  <p>
- *  This implementation uses a triply nested loop and takes proportional to n^3,
- *  where n is the number of integers.
+ *  This implementation uses a triply nested loop and takes
+ *  &Theta;(<em>n</em><sup>3</sup>) time,
+ *  where <em>n</em> is the number of integers.
  *  <p>
  *  For additional documentation, see <a href="https://algs4.cs.princeton.edu/14analysis">Section 1.4</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
@@ -47,8 +51,9 @@ public class ThreeSum {
     private ThreeSum() { }
 
     /**
-     * Prints to standard output the (i, j, k) with {@code i < j < k}
-     * such that {@code a[i] + a[j] + a[k] == 0}.
+     * Prints one line for each triple of indices {@code i < j < k} such
+     * that {@code a[i] + a[j] + a[k] == 0}. Each line contains the three
+     * values {@code a[i]}, {@code a[j]}, and {@code a[k]}.
      *
      * @param a the array of integers
      */
@@ -89,15 +94,17 @@ public class ThreeSum {
     }
 
     /**
-     * Reads in a sequence of integers from a file, specified as a command-line argument;
-     * counts the number of triples sum to exactly zero; prints out the time to perform
-     * the computation.
+     * Reads integers from the file specified as a command-line argument.
+     * Prints the elapsed time in seconds, followed by the number of
+     * triples that sum to zero.
      *
      * @param args the command-line arguments
      */
     public static void main(String[] args)  {
-        In in = new In(args[0]);
-        int[] a = in.readAllInts();
+        int[] a;
+        try (In in = new In(args[0])) {
+            a = in.readAllInts();
+        }
 
         Stopwatch timer = new Stopwatch();
         int count = count(a);

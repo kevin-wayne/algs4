@@ -9,8 +9,10 @@
 package edu.princeton.cs.algs4;
 
 /**
- *  The <code>DrawListener</code> interface provides a basic capability for
- *  responding to keyboard in mouse events from {@link Draw} via callbacks.
+ *  The {@code DrawListener} interface provides a basic capability for
+ *  responding to keyboard, mouse, and timer events from {@link Draw}
+ *  via callbacks.
+ *  Mouse callbacks are triggered only by the left mouse button.
  *  You can see some examples in
  *  <a href="https://introcs.cs.princeton.edu/java/36inheritance">Section 3.6</a>.
  *
@@ -57,12 +59,9 @@ public interface DrawListener {
     }
 
     /**
-     * Invoked when the mouse has been clicked (pressed and released).
-     * A mouse click is triggered only if the user presses a mouse button
-     * and then releases it quickly, without moving the mouse.
-     * It does not work with touch events.
-     * The {@link mousePressed} method is generally preferred for
-     * detecting mouse clicks.
+     * Invoked when Java reports a click with the left mouse button.
+     * To respond as soon as the button is pressed, use
+     * {@link #mousePressed(double, double)} instead.
      *
      * @param x the x-coordinate of the mouse
      * @param y the y-coordinate of the mouse
@@ -83,7 +82,7 @@ public interface DrawListener {
     /**
      * Invoked when a key has been pressed.
      *
-     * @param keycode the key combination pressed
+     * @param keycode the key code of the key pressed
      */
     default void keyPressed(int keycode) {
         // does nothing by default
@@ -92,7 +91,7 @@ public interface DrawListener {
     /**
      * Invoked when a key has been released.
      *
-     * @param keycode the key combination released
+     * @param keycode the key code of the key released
      */
     default void keyReleased(int keycode) {
         // does nothing by default

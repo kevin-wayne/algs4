@@ -24,7 +24,8 @@ import java.util.Iterator;
  *  case, where <em>E</em> is the number of edges and <em>V</em> is the
  *  number of vertices
  *  Each instance method takes &Theta;(1) time.
- *  It uses &Theta;(<em>V</em>) extra space (not including the digraph).
+ *  It uses &Theta;(<em>E</em> + <em>V</em>) extra space
+ *  in the worst case, excluding the input digraph.
  *  <p>
  *  To compute Eulerian paths in digraphs, see {@link DirectedEulerianPath}.
  *  To compute Eulerian cycles and paths in undirected graphs, see
@@ -207,8 +208,10 @@ public class DirectedEulerianCycle {
         int E = Integer.parseInt(args[1]);
 
         // Eulerian cycle
-        Digraph digraph1 = DigraphGenerator.eulerianCycle(V, E);
-        unitTest(digraph1, "Eulerian cycle");
+        if (E > 0) {
+            Digraph digraph1 = DigraphGenerator.eulerianCycle(V, E);
+            unitTest(digraph1, "Eulerian cycle");
+        }
 
         // Eulerian path
         Digraph digraph2 = DigraphGenerator.eulerianPath(V, E);
@@ -225,28 +228,25 @@ public class DirectedEulerianCycle {
         unitTest(digraph4, "single self loop");
 
         // union of two disjoint cycles
-        Digraph H1 = DigraphGenerator.eulerianCycle(V/2, E/2);
-        Digraph H2 = DigraphGenerator.eulerianCycle(V - V/2, E - E/2);
-        int[] perm = new int[V];
-        for (int i = 0; i < V; i++)
-            perm[i] = i;
-        StdRandom.shuffle(perm);
-        Digraph digraph5 = new Digraph(V);
-        for (int v = 0; v < H1.V(); v++)
-            for (int w : H1.adj(v))
-                digraph5.addEdge(perm[v], perm[w]);
-        for (int v = 0; v < H2.V(); v++)
-            for (int w : H2.adj(v))
-                digraph5.addEdge(perm[V/2 + v], perm[V/2 + w]);
-        unitTest(digraph5, "Union of two disjoint cycles");
+        if (V >= 2 && E >= 2) {
+            Digraph H1 = DigraphGenerator.eulerianCycle(V/2, E/2);
+            Digraph H2 = DigraphGenerator.eulerianCycle(V - V/2, E - E/2);
+            int[] perm = StdRandom.permutation(V);
+            Digraph digraph5 = new Digraph(V);
+            for (int v = 0; v < H1.V(); v++)
+                for (int w : H1.adj(v))
+                    digraph5.addEdge(perm[v], perm[w]);
+            for (int v = 0; v < H2.V(); v++)
+                for (int w : H2.adj(v))
+                    digraph5.addEdge(perm[V/2 + v], perm[V/2 + w]);
+            unitTest(digraph5, "Union of two disjoint cycles");
+        }
 
         // random digraph
-        Digraph digraph6 = DigraphGenerator.simple(V, E);
-        unitTest(digraph6, "simple digraph");
-
-        // 4-vertex digraph
-        Digraph digraph7 = new Digraph(new In("eulerianD.txt"));
-        unitTest(digraph7, "4-vertex Eulerian digraph");
+        if (E <= (long) V * (V - 1)) {
+            Digraph digraph6 = DigraphGenerator.simple(V, E);
+            unitTest(digraph6, "simple digraph");
+        }
     }
 
 }

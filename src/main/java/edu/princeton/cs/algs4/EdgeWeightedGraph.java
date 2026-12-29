@@ -43,9 +43,11 @@ import java.util.NoSuchElementException;
  *  is a vertex-indexed array of {@link Bag} objects.
  *  It uses &Theta;(<em>E</em> + <em>V</em>) space, where <em>E</em> is
  *  the number of edges and <em>V</em> is the number of vertices.
- *  All instance methods take &Theta;(1) time. (Though, iterating over
- *  the edges returned by {@link #adj(int)} takes time proportional
- *  to the degree of the vertex.)
+ *  The {@code edges()}, {@code toString()}, and {@code toDot()} methods
+ *  take &Theta;(<em>V</em> + <em>E</em>) time. Each other instance method
+ *  takes &Theta;(1) time. Iterating over the edges returned by
+ *  {@link #adj(int)} takes time proportional to the length of that
+ *  vertex's adjacency list.
  *  Constructing an empty edge-weighted graph with <em>V</em> vertices takes
  *  &Theta;(<em>V</em>) time; constructing an edge-weighted graph with
  *  <em>E</em> edges and <em>V</em> vertices takes
@@ -88,10 +90,16 @@ public class EdgeWeightedGraph {
      * @param  E the number of edges
      * @throws IllegalArgumentException if {@code V < 0}
      * @throws IllegalArgumentException if {@code E < 0}
+     * @throws IllegalArgumentException if {@code V == 0} and {@code E > 0}
      */
     public EdgeWeightedGraph(int V, int E) {
         this(V);
-        if (E < 0) throw new IllegalArgumentException("Number of edges must be non-negative");
+        if (E < 0) {
+            throw new IllegalArgumentException("Number of edges must be non-negative");
+        }
+        if (V == 0 && E > 0) {
+            throw new IllegalArgumentException("Cannot add edges to a graph with no vertices");
+        }
         for (int i = 0; i < E; i++) {
             int v = StdRandom.uniformInt(V);
             int w = StdRandom.uniformInt(V);
@@ -112,12 +120,17 @@ public class EdgeWeightedGraph {
      * @throws IllegalArgumentException if {@code in} is {@code null}
      * @throws IllegalArgumentException if the endpoints of any edge are not in prescribed range
      * @throws IllegalArgumentException if the number of vertices or edges is negative
+     * @throws IllegalArgumentException if any edge weight is {@code NaN}
+     * @throws IllegalArgumentException if the input stream is in the wrong format
      */
     public EdgeWeightedGraph(In in) {
         if (in == null) throw new IllegalArgumentException("argument is null");
 
         try {
             V = in.readInt();
+            if (V < 0) {
+                throw new IllegalArgumentException("Number of vertices must be non-negative");
+            }
             adj = (Bag<Edge>[]) new Bag[V];
             for (int v = 0; v < V; v++) {
                 adj[v] = new Bag<Edge>();
@@ -142,17 +155,17 @@ public class EdgeWeightedGraph {
     }
 
     /**
-     * Initializes a new edge-weighted graph that is a deep copy of {@code G}.
+     * Initializes a new edge-weighted graph that is a deep copy of {@code graph}.
      *
-     * @param  G the edge-weighted graph to copy
+     * @param  graph the edge-weighted graph to copy
      */
-    public EdgeWeightedGraph(EdgeWeightedGraph G) {
-        this(G.V());
-        this.E = G.E();
-        for (int v = 0; v < G.V(); v++) {
+    public EdgeWeightedGraph(EdgeWeightedGraph graph) {
+        this(graph.V());
+        this.E = graph.E();
+        for (int v = 0; v < graph.V(); v++) {
             // reverse so that adjacency list is in same order as original
             Stack<Edge> reverse = new Stack<Edge>();
-            for (Edge e : G.adj[v]) {
+            for (Edge e : graph.adj[v]) {
                 reverse.push(e);
             }
             for (Edge e : reverse) {
@@ -303,6 +316,10 @@ public class EdgeWeightedGraph {
             int w = e.other(v);
             s.append(v + " --" + w + " [label=\"" + e.weight() + "\"]" + NEWLINE);
         }
+        // include all vertices (in case there are vertices of degree 0)
+        for (int v = 0; v < V; v++) {
+            s.append(v).append(';').append(NEWLINE);
+        }
         s.append("}" + NEWLINE);
         return s.toString();
     }
@@ -313,9 +330,10 @@ public class EdgeWeightedGraph {
      * @param args the command-line arguments
      */
     public static void main(String[] args) {
-        In in = new In(args[0]);
-        EdgeWeightedGraph graph = new EdgeWeightedGraph(in);
-        StdOut.println(graph);
+        try (In in = new In(args[0])) {
+            EdgeWeightedGraph graph = new EdgeWeightedGraph(in);
+            StdOut.println(graph);
+        }
     }
 
 }

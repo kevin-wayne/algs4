@@ -18,15 +18,19 @@ import java.util.NoSuchElementException;
  *  digraph of vertices named 0 through <em>V</em> - 1, where each
  *  directed edge is of type {@link DirectedEdge} and has a real-valued weight.
  *  It supports the following two primary operations: add a directed edge
- *  to the digraph and iterate over all of edges incident from a given vertex.
+ *  to the digraph and iterate over all edges incident from a given vertex.
  *  It also provides
  *  methods for returning the number of vertices <em>V</em> and the number
  *  of edges <em>E</em>. Parallel edges are disallowed; self-loops are permitted.
  *  <p>
  *  This implementation uses an adjacency-matrix representation.
- *  All operations take constant time (in the worst case) except
- *  iterating over the edges incident from a given vertex, which takes
- *  time proportional to <em>V</em>.
+ *  Constructing an empty digraph with <em>V</em> vertices takes
+ *  &Theta;(<em>V</em><sup>2</sup>) time and space.
+ *  The {@code V()}, {@code E()}, {@code addEdge(e)}, and {@code adj(v)}
+ *  methods take constant time in the worst case. Iterating over all edges
+ *  returned by {@code adj(v)} takes &Theta;(<em>V</em>) time because the
+ *  iterator scans the entire row. The {@code toString()} method scans
+ *  all <em>V</em><sup>2</sup> matrix entries.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/44sp">Section 4.4</a> of
@@ -60,6 +64,7 @@ public class AdjMatrixEdgeWeightedDigraph {
      * @param E the number of edges
      * @throws IllegalArgumentException if {@code V < 0}
      * @throws IllegalArgumentException if {@code E < 0}
+     * @throws IllegalArgumentException if {@code E > V*V}
      */
     public AdjMatrixEdgeWeightedDigraph(int V, int E) {
         this(V);
@@ -95,6 +100,8 @@ public class AdjMatrixEdgeWeightedDigraph {
      * Adds the directed edge {@code e} to the edge-weighted digraph (if there
      * is not already an edge with the same endpoints).
      * @param e the edge
+     * @throws IllegalArgumentException unless both endpoints are between
+     *         {@code 0} and {@code V-1}
      */
     public void addEdge(DirectedEdge e) {
         int v = e.from();
@@ -128,7 +135,7 @@ public class AdjMatrixEdgeWeightedDigraph {
         }
 
         public Iterator<DirectedEdge> iterator() {
-            return this;
+            return new AdjIterator(v);
         }
 
         public boolean hasNext() {

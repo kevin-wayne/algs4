@@ -6,7 +6,7 @@
  *                https://algs4.cs.princeton.edu/42digraph/mediumDG.txt
  *                https://algs4.cs.princeton.edu/42digraph/largeDG.txt
  *
- *  Compute the strongly-connected components of a digraph using the
+ *  Compute the strong components of a digraph using the
  *  Kosaraju-Sharir algorithm.
  *
  *  Runs in O(E + V) time.
@@ -32,7 +32,7 @@
  *  0
  *  10
  *
- *  % java -Xss50m KosarajuSharirSCC mediumDG.txt
+ *  % java -Xss50m KosarajuSharirSCC largeDG.txt
  *  25 strong components
  *  7 11 32 36 61 84 95 116 121 128 230   ...
  *  28 73 80 104 115 143 149 164 184 185  ...
@@ -79,11 +79,17 @@ package edu.princeton.cs.algs4;
  *  are in the same strong component.
  *  <p>
  *  This implementation uses the Kosaraju-Sharir algorithm.
- *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time,
- *  where <em>V</em> is the number of vertices and <em>E</em>
- *  is the number of edges.
+ *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time and extra
+ *  space, where <em>V</em> is the number of vertices and <em>E</em> is
+ *  the number of edges.
+ *  After construction, the data type uses &Theta;(<em>V</em>) space.
  *  Each instance method takes &Theta;(1) time.
- *  It uses &Theta;(<em>V</em>) extra space (not including the digraph).
+ *  <p>
+ *  With assertions enabled, the constructor verifies the result
+ *  using {@link TransitiveClosure}. This check takes
+ *  &Theta;(<em>V</em>(<em>V</em> + <em>E</em>)) time in the worst case
+ *  and uses &Theta;(<em>V</em><sup>2</sup>) extra space.
+ *  <p>
  *  For alternative implementations of the same API, see
  *  {@link TarjanSCC} and {@link GabowSCC}.
  *  <p>
@@ -97,7 +103,7 @@ package edu.princeton.cs.algs4;
 public class KosarajuSharirSCC {
     private boolean[] marked;     // marked[v] = has vertex v been visited?
     private int[] id;             // id[v] = id of strong component containing v
-    private int count;            // number of strongly-connected components
+    private int count;            // number of strong components
 
     /**
      * Computes the strong components of a digraph.
@@ -158,15 +164,28 @@ public class KosarajuSharirSCC {
      * Returns the component id of the strong component containing vertex {@code v}.
      * @param  v the vertex
      * @return the component id of the strong component containing vertex {@code v}
-     * @throws IllegalArgumentException unless {@code 0 <= s < V}
+     * @throws IllegalArgumentException unless {@code 0 <= v < V}
      */
     public int id(int v) {
         validateVertex(v);
         return id[v];
     }
 
-    // does the id[] array contain the strongly connected components?
+    // does the id[] array contain the strong components?
     private boolean check(Digraph digraph) {
+
+        // check that the component identifiers are exactly 0 through count - 1
+        if (count < 0 || count > digraph.V()) return false;
+        boolean[] seen = new boolean[count];
+        for (int v = 0; v < digraph.V(); v++) {
+            if (id[v] < 0 || id[v] >= count) return false;
+            seen[id[v]] = true;
+        }
+        for (int i = 0; i < count; i++) {
+            if (!seen[i]) return false;
+        }
+
+        // check that stronglyConnected() is consistent with transitive closure
         TransitiveClosure tc = new TransitiveClosure(digraph);
         for (int v = 0; v < digraph.V(); v++) {
             for (int w = 0; w < digraph.V(); w++) {
@@ -194,9 +213,10 @@ public class KosarajuSharirSCC {
         Digraph digraph = new Digraph(in);
         KosarajuSharirSCC scc = new KosarajuSharirSCC(digraph);
 
-        // number of connected components
+        // number of strong components
         int m = scc.count();
-        StdOut.println(m + " strong components");
+        if (m == 1) StdOut.println("1 strong component");
+        else        StdOut.println(m + " strong components");
 
         // compute list of vertices in each strong component
         Queue<Integer>[] components = (Queue<Integer>[]) new Queue[m];

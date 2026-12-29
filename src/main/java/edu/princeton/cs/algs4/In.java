@@ -10,10 +10,12 @@
 package edu.princeton.cs.algs4;
 
 import java.io.BufferedInputStream;
+import java.io.Closeable;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -29,34 +31,35 @@ import java.util.Scanner;
 import java.util.regex.Pattern;
 
 /**
- *  The <code>In</code> data type provides methods for reading strings
- *  and numbers from standard input, file input, URLs, and sockets.
+ *  The {@code In} data type provides methods for reading strings and
+ *  numbers from standard input, files, URLs, and sockets.
  *  <p>
- *  The Locale used is: language = English, country = US. This is consistent
- *  with the formatting conventions with Java floating-point literals,
- *  command-line arguments (via {@link Double#parseDouble(String)})
- *  and standard output.
+ *  By default, this class reads UTF-8 text and separates tokens using
+ *  whitespace, as defined by {@link Character#isWhitespace(char)}.
+ *  Integers are read in base 10. Methods that read one number at a time
+ *  use {@link Locale#US}.
+ *  See {@link #In(Scanner)} for details on supplying your own scanner.
+ *  <p>
+ *  Reading a token skips the preceding delimiter, if any.
+ *  Reading a line consumes the line separator, if present, but omits it
+ *  from the returned string. Line separators include {@code \n},
+ *  {@code \r}, {@code \r\n}, and the Unicode characters U+2028, U+2029,
+ *  and U+0085.
+ *  Reading a character consumes only that character.
+ *  <p>
+ *  If a read fails because of an I/O error, the method throws an
+ *  {@link UncheckedIOException} with the original exception as its cause.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://introcs.cs.princeton.edu/31datatype">Section 3.1</a> of
  *  <i>Computer Science: An Interdisciplinary Approach</i>
  *  by Robert Sedgewick and Kevin Wayne.
- *  <p>
- *  Like {@link Scanner}, reading a token also consumes preceding Java
- *  whitespace, reading a full line consumes
- *  the following end-of-line delimiter, while reading a character consumes
- *  nothing extra.
- *  <p>
- *  Whitespace is defined in {@link Character#isWhitespace(char)}. Newlines
- *  consist of \n, \r, \r\n, and Unicode hex code points 0x2028, 0x2029, 0x0085;
- *  see <a href="http://www.docjar.com/html/api/java/util/Scanner.java.html">
- *  Scanner.java</a> (NB: Java 6u23 and earlier uses only \r, \r, \r\n).
  *
  *  @author David Pritchard
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
  */
-public final class In {
+public final class In implements Closeable {
 
     ///// begin: section (1 of 2) of code duplicated from In to StdIn.
 
@@ -66,8 +69,8 @@ public final class In {
     // assume language = English, country = US for consistency with System.out.
     private static final Locale LOCALE = Locale.US;
 
-    // the default token separator; we maintain the invariant that this value
-    // is held by the scanner's delimiter between calls
+
+    // the default token separator for bulk reads
     private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\p{javaWhitespace}+");
 
     // makes whitespace characters significant
@@ -80,6 +83,8 @@ public final class In {
     //// end: section (1 of 2) of code duplicated from In to StdIn.
 
     private Scanner scanner;
+    private boolean isClosed = false;
+    private boolean useWhitespaceSplit = true;
 
    /**
      * Initializes an input stream from standard input.
@@ -144,7 +149,7 @@ public final class In {
             scanner = new Scanner(new BufferedInputStream(fis), CHARSET_NAME);
             scanner.useLocale(LOCALE);
         }
-        catch (IOException ioe) {;
+        catch (IOException ioe) {
             throw new IllegalArgumentException("could not read file: " + file, ioe);
         }
     }
@@ -156,7 +161,7 @@ public final class In {
      * @param  name the filename or web page name
      * @throws IllegalArgumentException if cannot open {@code name} as
      *         a file or URL
-     * @throws IllegalArgumentException if {@code name} is {@code null}
+     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
      */
     public In(String name) {
         if (name == null) throw new IllegalArgumentException("argument is null");
@@ -186,7 +191,6 @@ public final class In {
                 URI uri = new URI(name);
                 if (uri.isAbsolute()) url = uri.toURL();
                 else throw new IllegalArgumentException("could not read: '" + name + "'");
-                url = new URL(name);
             }
 
             URLConnection site = url.openConnection();
@@ -200,16 +204,27 @@ public final class In {
             scanner.useLocale(LOCALE);
         }
         catch (IOException | URISyntaxException e) {
-            throw new IllegalArgumentException("could not read: '" + name + "'");
+            throw new IllegalArgumentException("could not read: '" + name + "'", e);
         }
     }
 
     /**
-     * Initializes an input stream from a given {@link Scanner} source; use with
-     * {@code new Scanner(String)} to read from a string.
+     * Initializes an input stream from the specified scanner.
+     * For example, to read from a string, use
+     * {@code new In(new Scanner("10 20 30"))}.
      * <p>
-     * Note that this does not create a defensive copy, so the
-     * scanner will be mutated as you read on.
+     * All token-based methods use the scanner's delimiter.
+     * Methods that read one number at a time use the scanner's locale
+     * and, for integers, its radix.
+     * <p>
+     * The methods {@link #readAllInts()} and {@link #readAllLongs()} use
+     * the scanner's radix when calling {@link Integer#parseInt(String, int)}
+     * and {@link Long#parseLong(String, int)}, respectively.
+     * The method {@link #readAllDoubles()} uses {@link Double#parseDouble(String)}.
+     * None of these three methods uses the scanner's locale.
+     * <p>
+     * Reading from this input stream advances the supplied scanner.
+     * Closing this input stream also closes the scanner.
      *
      * @param  scanner the scanner
      * @throws IllegalArgumentException if {@code scanner} is {@code null}
@@ -217,60 +232,72 @@ public final class In {
     public In(Scanner scanner) {
         if (scanner == null) throw new IllegalArgumentException("scanner argument is null");
         this.scanner = scanner;
+        useWhitespaceSplit = false;
     }
 
     /**
-     * Returns true if this input stream exists.
+     * Returns true if this input stream is open.
+     * Reaching the end of the input does not close the stream.
      *
-     * @return {@code true} if this input stream exists; {@code false} otherwise
+     * @return {@code true} until {@link #close()} is called,
+     *         and {@code false} thereafter
      */
-    public boolean exists()  {
-        return scanner != null;
+    public boolean isOpen() {
+        return !isClosed;
     }
 
     ////  begin: section (2 of 2) of code duplicated from In to StdIn,
     ////  with all methods changed from "public" to "public static".
 
    /**
-     * Returns true if input stream is empty (except possibly whitespace).
-     * Use this to know whether the next call to {@link #readString()},
-     * {@link #readDouble()}, etc. will succeed.
+     * Returns true if this input stream has no more tokens.
+     * A remaining token need not be a valid number.
      *
-     * @return {@code true} if this input stream is empty (except possibly whitespace);
-     *         {@code false} otherwise
+     * @return {@code true} if this input stream has no more tokens,
+     *         and {@code false} otherwise
      */
     public boolean isEmpty() {
-        return !scanner.hasNext();
+        boolean empty = !scanner.hasNext();
+        checkForError();
+        return empty;
     }
 
    /**
      * Returns true if this input stream has a next line.
      * Use this method to know whether the
      * next call to {@link #readLine()} will succeed.
-     * This method is functionally equivalent to {@link #hasNextChar()}.
+     * Unlike {@link #hasNextChar()}, this method may block until
+     * a line separator or the end of the input is encountered.
      *
      * @return {@code true} if this input stream has more input (including whitespace);
      *         {@code false} otherwise
      */
     public boolean hasNextLine() {
-        return scanner.hasNextLine();
+        boolean result = scanner.hasNextLine();
+        checkForError();
+        return result;
     }
 
     /**
      * Returns true if this input stream has more input (including whitespace).
      * Use this method to know whether the next call to {@link #readChar()} will succeed.
-     * This method is functionally equivalent to {@link #hasNextLine()}.
+     * Unlike {@link #hasNextLine()}, this method need not wait
+     * for a complete line of input.
      *
      * @return {@code true} if this input stream has more input (including whitespace);
      *         {@code false} otherwise
      */
     public boolean hasNextChar() {
-        scanner.useDelimiter(EMPTY_PATTERN);
-        boolean result = scanner.hasNext();
-        scanner.useDelimiter(WHITESPACE_PATTERN);
-        return result;
+        Pattern delimiter = scanner.delimiter();
+        try {
+            scanner.useDelimiter(EMPTY_PATTERN);
+            return scanner.hasNext();
+        }
+        finally {
+            scanner.useDelimiter(delimiter);
+            checkForError();
+        }
     }
-
 
    /**
      * Reads and returns the next line in this input stream.
@@ -278,14 +305,15 @@ public final class In {
      * @return the next line in this input stream; {@code null} if no such line
      */
     public String readLine() {
-        String line;
         try {
-            line = scanner.nextLine();
+            return scanner.nextLine();
         }
         catch (NoSuchElementException e) {
-            line = null;
+            return null;
         }
-        return line;
+        finally {
+            checkForError();
+        }
     }
 
     /**
@@ -295,35 +323,44 @@ public final class In {
      * @throws NoSuchElementException if the input stream is empty
      */
     public char readChar() {
-        scanner.useDelimiter(EMPTY_PATTERN);
+        Pattern delimiter = scanner.delimiter();
         try {
+            scanner.useDelimiter(EMPTY_PATTERN);
             String ch = scanner.next();
             assert ch.length() == 1 : "Internal (Std)In.readChar() error!"
                 + " Please contact the authors.";
-            scanner.useDelimiter(WHITESPACE_PATTERN);
             return ch.charAt(0);
         }
         catch (NoSuchElementException e) {
             throw new NoSuchElementException("attempts to read a 'char' value from the input stream, "
                                            + "but no more tokens are available");
         }
+        finally {
+            scanner.useDelimiter(delimiter);
+            checkForError();
+        }
     }
 
 
-   /**
+    /**
      * Reads and returns the remainder of this input stream, as a string.
      *
      * @return the remainder of this input stream, as a string
      */
     public String readAll() {
-        if (!scanner.hasNextLine())
-            return "";
+        if (!hasNextLine()) return "";
 
-        String result = scanner.useDelimiter(EVERYTHING_PATTERN).next();
-        // not that important to reset delimeter, since now scanner is empty
-        scanner.useDelimiter(WHITESPACE_PATTERN); // but let's do it anyway
-        return result;
+        Pattern delimiter = scanner.delimiter();
+        try {
+            scanner.useDelimiter(EVERYTHING_PATTERN);
+            return scanner.next();
+        }
+        finally {
+            scanner.useDelimiter(delimiter);
+            checkForError();
+        }
     }
+
 
 
    /**
@@ -340,6 +377,9 @@ public final class In {
             throw new NoSuchElementException("attempts to read a 'String' value from the input stream, "
                                            + "but no more tokens are available");
         }
+        finally {
+            checkForError();
+        }
     }
 
    /**
@@ -352,16 +392,17 @@ public final class In {
      */
     public int readInt() {
         try {
-            return scanner.nextInt();
-        }
-        catch (InputMismatchException e) {
+            if (scanner.hasNextInt()) return scanner.nextInt();
+            if (!scanner.hasNext()) {
+                throw new NoSuchElementException("attempts to read an 'int' value from the input stream, "
+                                               + "but no more tokens are available");
+            }
             String token = scanner.next();
             throw new InputMismatchException("attempts to read an 'int' value from the input stream, "
                                            + "but the next token is \"" + token + "\"");
         }
-        catch (NoSuchElementException e) {
-            throw new NoSuchElementException("attemps to read an 'int' value from the input stream, "
-                                           + "but no more tokens are available");
+        finally {
+            checkForError();
         }
     }
 
@@ -375,16 +416,17 @@ public final class In {
      */
     public double readDouble() {
         try {
-            return scanner.nextDouble();
-        }
-        catch (InputMismatchException e) {
+            if (scanner.hasNextDouble()) return scanner.nextDouble();
+            if (!scanner.hasNext()) {
+                throw new NoSuchElementException("attempts to read a 'double' value from the input stream, "
+                                               + "but no more tokens are available");
+            }
             String token = scanner.next();
             throw new InputMismatchException("attempts to read a 'double' value from the input stream, "
                                            + "but the next token is \"" + token + "\"");
         }
-        catch (NoSuchElementException e) {
-            throw new NoSuchElementException("attemps to read a 'double' value from the input stream, "
-                                           + "but no more tokens are available");
+        finally {
+            checkForError();
         }
     }
 
@@ -398,16 +440,17 @@ public final class In {
      */
     public float readFloat() {
         try {
-            return scanner.nextFloat();
-        }
-        catch (InputMismatchException e) {
+            if (scanner.hasNextFloat()) return scanner.nextFloat();
+            if (!scanner.hasNext()) {
+                throw new NoSuchElementException("attempts to read a 'float' value from the input stream, "
+                                               + "but no more tokens are available");
+            }
             String token = scanner.next();
             throw new InputMismatchException("attempts to read a 'float' value from the input stream, "
                                            + "but the next token is \"" + token + "\"");
         }
-        catch (NoSuchElementException e) {
-            throw new NoSuchElementException("attemps to read a 'float' value from the input stream, "
-                                           + "but no more tokens are available");
+        finally {
+            checkForError();
         }
     }
 
@@ -421,16 +464,17 @@ public final class In {
      */
     public long readLong() {
         try {
-            return scanner.nextLong();
-        }
-        catch (InputMismatchException e) {
+            if (scanner.hasNextLong()) return scanner.nextLong();
+            if (!scanner.hasNext()) {
+                throw new NoSuchElementException("attempts to read a 'long' value from the input stream, "
+                                               + "but no more tokens are available");
+            }
             String token = scanner.next();
             throw new InputMismatchException("attempts to read a 'long' value from the input stream, "
                                            + "but the next token is \"" + token + "\"");
         }
-        catch (NoSuchElementException e) {
-            throw new NoSuchElementException("attemps to read a 'long' value from the input stream, "
-                                           + "but no more tokens are available");
+        finally {
+            checkForError();
         }
     }
 
@@ -444,16 +488,17 @@ public final class In {
      */
     public short readShort() {
         try {
-            return scanner.nextShort();
-        }
-        catch (InputMismatchException e) {
+            if (scanner.hasNextShort()) return scanner.nextShort();
+            if (!scanner.hasNext()) {
+                throw new NoSuchElementException("attempts to read a 'short' value from the input stream, "
+                                               + "but no more tokens are available");
+            }
             String token = scanner.next();
             throw new InputMismatchException("attempts to read a 'short' value from the input stream, "
                                            + "but the next token is \"" + token + "\"");
         }
-        catch (NoSuchElementException e) {
-            throw new NoSuchElementException("attemps to read a 'short' value from the input stream, "
-                                           + "but no more tokens are available");
+        finally {
+            checkForError();
         }
     }
 
@@ -469,16 +514,17 @@ public final class In {
      */
     public byte readByte() {
         try {
-            return scanner.nextByte();
-        }
-        catch (InputMismatchException e) {
+            if (scanner.hasNextByte()) return scanner.nextByte();
+            if (!scanner.hasNext()) {
+                throw new NoSuchElementException("attempts to read a 'byte' value from the input stream, "
+                                               + "but no more tokens are available");
+            }
             String token = scanner.next();
             throw new InputMismatchException("attempts to read a 'byte' value from the input stream, "
                                            + "but the next token is \"" + token + "\"");
         }
-        catch (NoSuchElementException e) {
-            throw new NoSuchElementException("attemps to read a 'byte' value from the input stream, "
-                                           + "but no more tokens are available");
+        finally {
+            checkForError();
         }
     }
 
@@ -492,19 +538,21 @@ public final class In {
      * @throws InputMismatchException if the next token cannot be parsed as a {@code boolean}
      */
     public boolean readBoolean() {
+        String token;
         try {
-            String token = readString();
-            if ("true".equalsIgnoreCase(token))  return true;
-            if ("false".equalsIgnoreCase(token)) return false;
-            if ("1".equals(token))               return true;
-            if ("0".equals(token))               return false;
-            throw new InputMismatchException("attempts to read a 'boolean' value from the input stream, "
-                                           + "but the next token is \"" + token + "\"");
+            token = readString();
         }
         catch (NoSuchElementException e) {
             throw new NoSuchElementException("attempts to read a 'boolean' value from the input stream, "
                                            + "but no more tokens are available");
         }
+
+        if ("true".equalsIgnoreCase(token))  return true;
+        if ("false".equalsIgnoreCase(token)) return false;
+        if ("1".equals(token))               return true;
+        if ("0".equals(token))               return false;
+        throw new InputMismatchException("attempts to read a 'boolean' value from the input stream, "
+                                       + "but the next token is \"" + token + "\"");
     }
 
     /**
@@ -514,16 +562,24 @@ public final class In {
      * @return all remaining tokens in this input stream, as an array of strings
      */
     public String[] readAllStrings() {
-        // we could use readAll.trim().split(), but that's not consistent
-        // since trim() uses characters 0x00..0x20 as whitespace
-        String[] tokens = WHITESPACE_PATTERN.split(readAll());
-        if (tokens.length == 0 || tokens[0].length() > 0)
-            return tokens;
-        String[] decapitokens = new String[tokens.length-1];
-        for (int i = 0; i < tokens.length-1; i++)
-            decapitokens[i] = tokens[i+1];
-        return decapitokens;
+        // use split() for the default whitespace delimiter
+        // (faster than repeatedly calling scanner.next())
+        if (useWhitespaceSplit) {
+            String input = readAll().strip();
+            if (input.isEmpty()) return new String[0];
+            return WHITESPACE_PATTERN.split(input);
+        }
+
+        // let the supplied scanner handle its own delimiter
+        // (hard to match exactly using split())
+        ArrayList<String> tokens = new ArrayList<String>();
+        while (!isEmpty()) {
+            tokens.add(readString());
+        }
+        readAll();  // consume any trailing delimiter
+        return tokens.toArray(new String[0]);
     }
+
 
     /**
      * Reads all remaining lines from this input stream and returns them as
@@ -544,13 +600,14 @@ public final class In {
      * Reads all remaining tokens from this input stream, parses them as integers,
      * and returns them as an array of integers.
      *
-     * @return all remaining lines in this input stream, as an array of integers
+     * @return all remaining tokens in this input stream, as an array of integers
+     * @throws NumberFormatException if any token cannot be parsed as an {@code int}
      */
     public int[] readAllInts() {
         String[] fields = readAllStrings();
         int[] vals = new int[fields.length];
         for (int i = 0; i < fields.length; i++)
-            vals[i] = Integer.parseInt(fields[i]);
+            vals[i] = Integer.parseInt(fields[i], scanner.radix());
         return vals;
     }
 
@@ -558,13 +615,14 @@ public final class In {
      * Reads all remaining tokens from this input stream, parses them as longs,
      * and returns them as an array of longs.
      *
-     * @return all remaining lines in this input stream, as an array of longs
+     * @return all remaining tokens in this input stream, as an array of longs
+     * @throws NumberFormatException if any token cannot be parsed as a {@code long}
      */
     public long[] readAllLongs() {
         String[] fields = readAllStrings();
         long[] vals = new long[fields.length];
         for (int i = 0; i < fields.length; i++)
-            vals[i] = Long.parseLong(fields[i]);
+            vals[i] = Long.parseLong(fields[i], scanner.radix());
         return vals;
     }
 
@@ -572,7 +630,8 @@ public final class In {
      * Reads all remaining tokens from this input stream, parses them as doubles,
      * and returns them as an array of doubles.
      *
-     * @return all remaining lines in this input stream, as an array of doubles
+     * @return all remaining tokens in this input stream, as an array of doubles
+     * @throws NumberFormatException if any token cannot be parsed as a {@code double}
      */
     public double[] readAllDoubles() {
         String[] fields = readAllStrings();
@@ -584,11 +643,23 @@ public final class In {
 
     ///// end: section (2 of 2) of code duplicated from In to StdIn */
 
-   /**
+    /**
      * Closes this input stream.
+     * @throws UncheckedIOException if an I/O error occurs while closing the stream
      */
     public void close() {
+        // report only a new error from close(), since reads check their own errors
+        IOException previous = scanner.ioException();
         scanner.close();
+        isClosed = true;
+        if (scanner.ioException() != previous) checkForError();
+    }
+
+    // Scanner treats an I/O error as end of input
+    // and saves the exception.
+    private void checkForError() {
+        IOException e = scanner.ioException();
+        if (e != null) throw new UncheckedIOException(e);
     }
 
     /**
@@ -597,6 +668,7 @@ public final class In {
      *
      * @param      filename the name of the file
      * @return     the integers in the file
+     * @throws NumberFormatException if any token cannot be parsed as an {@code int}
      * @deprecated Replaced by {@code new In(filename)}.{@link #readAllInts()}.
      */
     @Deprecated
@@ -610,6 +682,7 @@ public final class In {
      *
      * @param      filename the name of the file
      * @return     the doubles in the file
+     * @throws NumberFormatException if any token cannot be parsed as a {@code double}
      * @deprecated Replaced by {@code new In(filename)}.{@link #readAllDoubles()}.
      */
     @Deprecated
@@ -632,9 +705,10 @@ public final class In {
 
     /**
      * Reads all integers from standard input and returns them
-     * an array of integers.
+     * as an array of integers.
      *
      * @return     the integers on standard input
+     * @throws NumberFormatException if any token cannot be parsed as an {@code int}
      * @deprecated Replaced by {@code new In()}.{@link #readAllInts()}.
      */
     @Deprecated
@@ -647,6 +721,7 @@ public final class In {
      * an array of doubles.
      *
      * @return     the doubles on standard input
+     * @throws NumberFormatException if any token cannot be parsed as a {@code double}
      * @deprecated Replaced by {@code new In()}.{@link #readAllDoubles()}.
      */
     @Deprecated
@@ -692,7 +767,7 @@ public final class In {
         System.out.println("---------------------------------------------------------------------------");
         try {
             in = new In(urlName);
-            while (!in.isEmpty()) {
+            while (in.hasNextLine()) {
                 String s = in.readLine();
                 System.out.println(s);
             }
@@ -723,7 +798,7 @@ public final class In {
         System.out.println("---------------------------------------------------------------------------");
         try {
             in = new In("./InTest.txt");
-            while (!in.isEmpty()) {
+            while (in.hasNextLine()) {
                 String s = in.readLine();
                 System.out.println(s);
             }
@@ -739,7 +814,7 @@ public final class In {
         System.out.println("---------------------------------------------------------------------------");
         try {
             in = new In("../stdlib/InTest.txt");
-            while (!in.isEmpty()) {
+            while (in.hasNextLine()) {
                 String s = in.readLine();
                 System.out.println(s);
             }
@@ -754,7 +829,7 @@ public final class In {
         System.out.println("---------------------------------------------------------------------------");
         try {
             in = new In("InTest.txt");
-            while (!in.isEmpty()) {
+            while (in.hasNextChar()) {
                 char c = in.readChar();
                 System.out.print(c);
             }
@@ -770,7 +845,7 @@ public final class In {
         System.out.println("---------------------------------------------------------------------------");
         try {
             in = new In("/n/fs/introcs/www/java/stdlib/InTest.txt");
-            while (!in.isEmpty()) {
+            while (in.hasNextLine()) {
                 String s = in.readLine();
                 System.out.println(s);
             }
@@ -786,7 +861,7 @@ public final class In {
         System.out.println("---------------------------------------------------------------------------");
         try {
             in = new In("G:\\www\\introcs\\stdlib\\InTest.txt");
-            while (!in.isEmpty()) {
+            while (in.hasNextLine()) {
                 String s = in.readLine();
                 System.out.println(s);
             }

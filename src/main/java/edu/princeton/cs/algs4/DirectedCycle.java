@@ -84,7 +84,7 @@ public class DirectedCycle {
                 }
                 cycle.push(w);
                 cycle.push(v);
-                assert check();
+                assert check(digraph);
             }
         }
         onStack[v] = false;
@@ -107,25 +107,37 @@ public class DirectedCycle {
         return cycle;
     }
 
+    // check that the reported cycle is a simple directed cycle
+    private boolean check(Digraph digraph) {
+        if (!hasCycle()) return true;
 
-    // certify that digraph has a directed cycle if it reports one
-    private boolean check() {
+        // number of vertices in cycle is 2 for self-loop
+        if (cycle.size() < 2) return false;
 
-        if (hasCycle()) {
-            // verify cycle
-            int first = -1, last = -1;
-            for (int v : cycle()) {
-                if (first == -1) first = v;
-                last = v;
+        boolean[] seen = new boolean[digraph.V()];
+        int first = -1;
+        int last = -1;
+        for (int v : cycle()) {
+            if (v < 0 || v >= digraph.V()) return false;
+            if (first == -1) first = v;
+            else {
+                // each vertex can be the tail of only one cycle edge
+                if (seen[last]) return false;
+                seen[last] = true;
+
+                // check that last->v is an edge
+                boolean adjacent = false;
+                for (int w : digraph.adj(last)) {
+                    if (w == v) {
+                        adjacent = true;
+                        break;
+                    }
+                }
+                if (!adjacent) return false;
             }
-            if (first != last) {
-                System.err.printf("cycle begins with %d and ends with %d\n", first, last);
-                return false;
-            }
+            last = v;
         }
-
-
-        return true;
+        return first == last;
     }
 
     /**
@@ -149,7 +161,6 @@ public class DirectedCycle {
         else {
             StdOut.println("No directed cycle");
         }
-        StdOut.println();
     }
 
 }

@@ -3,33 +3,9 @@
  *  Execution:    java GaussJordanElimination n
  *  Dependencies: StdOut.java
  *
- *  Finds a solutions to Ax = b using Gauss-Jordan elimination with partial
- *  pivoting. If no solution exists, find a solution to yA = 0, yb != 0,
+ *  Finds a solution to Ax = b using Gauss-Jordan elimination with partial
+ *  pivoting. If no solution exists, finds a solution to yA = 0, yb != 0,
  *  which serves as a certificate of infeasibility.
- *
- *  % java GaussJordanElimination
- *  -1.000000
- *  2.000000
- *  2.000000
- *
- *  3.000000
- *  -1.000000
- *  -2.000000
- *
- *  System is infeasible
- *
- *  -6.250000
- *  -4.500000
- *  0.000000
- *  0.000000
- *  1.000000
- *
- *  System is infeasible
- *
- *  -1.375000
- *  1.625000
- *  0.000000
- *
  *
  ******************************************************************************/
 
@@ -50,12 +26,10 @@ package edu.princeton.cs.algs4;
  *  For an industrial-strength numerical linear algebra library,
  *  see <a href = "http://math.nist.gov/javanumerics/jama/">JAMA</a>.
  *  <p>
- *  This computes correct results if all arithmetic performed is
- *  without floating-point rounding error or arithmetic overflow.
- *  In practice, there will be floating-point rounding error;
- *  partial pivoting helps prevent accumulated floating-point rounding
- *  errors from growing out of control (though it does not
- *  provide any guarantees).
+ *  This implementation uses partial pivoting and an absolute tolerance of
+ *  10<sup>&minus;8</sup> when selecting pivots and testing feasibility.
+ *  Rescaling an equation can therefore change whether the system is
+ *  reported as feasible, even when all arithmetic is exact.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/99scientific">Section 9.9</a>
@@ -68,7 +42,9 @@ public class GaussJordanElimination {
     private static final double EPSILON = 1e-8;
 
     private final int n;      // n-by-n system
-    private double[][] a;     // n-by-(n+1) augmented matrix
+    private double[][] a;     // n-by-(n+n+1) augmented matrix
+    private final int[] pivotColumn;
+    private int rank;
 
     // Gauss-Jordan elimination with partial pivoting
     /**
@@ -78,22 +54,49 @@ public class GaussJordanElimination {
      *
      * @param  A the <em>n</em>-by-<em>n</em> constraint matrix
      * @param  b the length <em>n</em> right-hand-side vector
+     * @throws IllegalArgumentException if {@code A}, {@code b}, or any row
+     *         of {@code A} is null, if {@code A} is not square, or if its
+     *         number of rows differs from the length of {@code b}
+     * @throws IllegalArgumentException if any entry of {@code A} or {@code b}
+     *         is NaN or infinite
      */
     public GaussJordanElimination(double[][] A, double[] b) {
+        if (A == null || b == null) {
+            throw new IllegalArgumentException("A and b must be non-null");
+        }
         n = b.length;
+        if (A.length != n) {
+            throw new IllegalArgumentException("number of rows of A must equal length of b");
+        }
+        for (int i = 0; i < n; i++) {
+            if (A[i] == null || A[i].length != n) {
+                throw new IllegalArgumentException("A must be square");
+            }
+        }
 
         // build augmented matrix
         a = new double[n][n+n+1];
-        for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++)
+        pivotColumn = new int[n];
+
+        for (int i = 0; i < A.length; i++) {
+            for (int j = 0; j < n; j++) {
+                if (!Double.isFinite(A[i][j])) {
+                    throw new IllegalArgumentException("matrix coefficients must be finite");
+                }
                 a[i][j] = A[i][j];
+            }
+        }
 
         // only needed if you want to find certificate of infeasibility (or compute inverse)
         for (int i = 0; i < n; i++)
             a[i][n+i] = 1.0;
 
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < n; i++) {
+            if (!Double.isFinite(b[i])) {
+                throw new IllegalArgumentException("right-hand side must be finite");
+            }
             a[i][n+n] = b[i];
+        }
 
         solve();
 
@@ -101,32 +104,23 @@ public class GaussJordanElimination {
     }
 
     private void solve() {
-
         // Gauss-Jordan elimination
-        for (int p = 0; p < n; p++) {
-            // show();
+        for (int col = 0; col < n && rank < n; col++) {
 
             // find pivot row using partial pivoting
-            int max = p;
-            for (int i = p+1; i < n; i++) {
-                if (Math.abs(a[i][p]) > Math.abs(a[max][p])) {
-                    max = i;
-                }
+            int best = rank;
+            for (int i = rank + 1; i < n; i++) {
+                if (Math.abs(a[i][col]) > Math.abs(a[best][col])) best = i;
             }
-
-            // exchange row p with row max
-            swap(p, max);
 
             // singular or nearly singular
-            if (Math.abs(a[p][p]) <= EPSILON) {
-                continue;
-                // throw new ArithmeticException("Matrix is singular or nearly singular");
-            }
+            if (Math.abs(a[best][col]) <= EPSILON) continue;
 
-            // pivot
-            pivot(p, p);
+            swap(rank, best);
+            pivot(rank, col);
+            pivotColumn[rank] = col;
+            rank++;
         }
-        // show();
     }
 
     // swap row1 and row2
@@ -137,25 +131,44 @@ public class GaussJordanElimination {
     }
 
 
-    // pivot on entry (p, q) using Gauss-Jordan elimination
-    private void pivot(int p, int q) {
+    // pivot on entry (row, col) using Gauss-Jordan elimination
+    private void pivot(int row, int col) {
+        double divisor = a[row][col];
 
-        // everything but row p and column q
+        // Eliminate this variable from every other equation.
+        // Apply the same row operations to the identity block and RHS.
         for (int i = 0; i < n; i++) {
-            double alpha = a[i][q] / a[p][q];
-            for (int j = 0; j <= n+n; j++) {
-                if (i != p && j != q) a[i][j] -= alpha * a[p][j];
+            if (i == row) continue;
+            double alpha = a[i][col] / divisor;
+            for (int j = 0; j <= 2 * n; j++) {
+                if (j != col) a[i][j] -= alpha * a[row][j];
             }
+            a[i][col] = 0.0;
         }
 
-        // zero out column q
-        for (int i = 0; i < n; i++)
-            if (i != p) a[i][q] = 0.0;
+        // Normalize the pivot row.
+        for (int j = 0; j <= 2 * n; j++) {
+            if (j != col) a[row][j] /= divisor;
+        }
+        a[row][col] = 1.0;
+    }
 
-        // scale row p (ok to go from q+1 to n, but do this for consistency with simplex pivot)
-        for (int j = 0; j <= n+n; j++)
-            if (j != q) a[p][j] /= a[p][q];
-        a[p][q] = 1.0;
+    private int infeasibleRow() {
+        for (int row = rank; row < n; row++) {
+            if (Math.abs(a[row][2 * n]) > EPSILON) return row;
+        }
+        return -1;
+    }
+
+    /**
+     * Returns true if there exists a solution to the linear system of
+     * equations <em>Ax</em> = <em>b</em>.
+     *
+     * @return {@code true} if there exists a solution to the linear system
+     *         of equations <em>Ax</em> = <em>b</em>; {@code false} otherwise
+     */
+    public boolean isFeasible() {
+        return infeasibleRow() == -1;
     }
 
     /**
@@ -165,12 +178,11 @@ public class GaussJordanElimination {
      *         <em>Ax</em> = <em>b</em>; {@code null} if no such solution
      */
     public double[] primal() {
-        double[] x = new double[n];
-        for (int i = 0; i < n; i++) {
-            if (Math.abs(a[i][i]) > EPSILON)
-                x[i] = a[i][n+n] / a[i][i];
-            else if (Math.abs(a[i][n+n]) > EPSILON)
-                return null;
+        if (!isFeasible()) return null;
+
+        double[] x = new double[n];  // free variables stay zero
+        for (int row = 0; row < rank; row++) {
+            x[pivotColumn[row]] = a[row][2 * n];
         }
         return x;
     }
@@ -183,27 +195,17 @@ public class GaussJordanElimination {
      *         <em>yA</em> = 0, <em>yb</em> &ne; 0; {@code null} if no such solution
      */
     public double[] dual() {
+        int row = infeasibleRow();
+        if (row == -1) return null;
+
+        // The transformed identity block records the combination of equations.
         double[] y = new double[n];
-        for (int i = 0; i < n; i++) {
-            if ((Math.abs(a[i][i]) <= EPSILON) && (Math.abs(a[i][n+n]) > EPSILON)) {
-                for (int j = 0; j < n; j++)
-                    y[j] = a[i][n+j];
-                return y;
-            }
+        for (int j = 0; j < n; j++) {
+            y[j] = a[row][n + j];
         }
-        return null;
+        return y;
     }
 
-    /**
-     * Returns true if there exists a solution to the linear system of
-     * equations <em>Ax</em> = <em>b</em>.
-     *
-     * @return {@code true} if there exists a solution to the linear system
-     *         of equations <em>Ax</em> = <em>b</em>; {@code false} otherwise
-     */
-    public boolean isFeasible() {
-        return primal() != null;
-    }
 
     // print the tableaux
     private void show() {
@@ -365,6 +367,16 @@ public class GaussJordanElimination {
         test("test 6 (infinitely many solutions)", A, b);
     }
 
+    // The first column has no pivot; the second column fixes x[1] at 1.
+    private static void test7() {
+        double[][] A = {
+            { 0, 1 },
+            { 0, 0 }
+        };
+        double[] b = { 1, 0 };
+        test("test 7 (2-by-2 system, no pivot in the first column)", A, b);
+    }
+
     /**
      * Unit tests the {@code GaussJordanElimination} data type.
      *
@@ -378,6 +390,7 @@ public class GaussJordanElimination {
         test4();
         test5();
         test6();
+        test7();
 
         // n-by-n random system (likely full rank)
         int n = Integer.parseInt(args[0]);

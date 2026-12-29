@@ -1,17 +1,17 @@
 /******************************************************************************
  *  Compilation:  javac SymbolDigraph.java
- *  Execution:    java SymbolDigraph
+ *  Execution:    java SymbolDigraph filename.txt delimiter
  *  Dependencies: ST.java Digraph.java In.java
  *  Data files:   https://algs4.cs.princeton.edu/42digraph/routes.txt
  *
- *  %  java SymbolDigraph routes.txt " "
+ *  % java SymbolDigraph routes.txt " "
  *  JFK
- *     MCO
- *     ATL
  *     ORD
- *  ATL
- *     HOU
+ *     ATL
  *     MCO
+ *  ATL
+ *     MCO
+ *     HOU
  *  LAX
  *
  ******************************************************************************/
@@ -20,7 +20,7 @@ package edu.princeton.cs.algs4;
 
 /**
  *  The {@code SymbolDigraph} class represents a digraph, where the
- *  vertex names are arbitrary strings.
+ *  vertex names are nonblank strings.
  *  By providing mappings between string vertex names and integers,
  *  it serves as a wrapper around the
  *  {@link Digraph} data type, which assumes the vertex names are integers
@@ -50,20 +50,30 @@ public class SymbolDigraph {
      * Each line in the file contains
      * the name of a vertex, followed by a list of the names
      * of the vertices adjacent to that vertex, separated by the delimiter.
+     * Blank lines are ignored.
      * @param filename the name of the file
-     * @param delimiter the delimiter between fields
+     * @param delimiter the regular expression separating vertex names
+     * @throws IllegalArgumentException if any vertex name is empty
+     *         or consists entirely of whitespace
      */
     public SymbolDigraph(String filename, String delimiter) {
         st = new ST<String, Integer>();
 
         // First pass builds the index by reading strings to associate
         // distinct strings with an index
-        In in = new In(filename);
-        while (in.hasNextLine()) {
-            String[] a = in.readLine().split(delimiter);
-            for (int i = 0; i < a.length; i++) {
-                if (!st.contains(a[i]))
-                    st.put(a[i], st.size());
+        try (In in = new In(filename)) {
+            while (in.hasNextLine()) {
+                String line = in.readLine();
+                if (line.isBlank()) continue;
+                String[] a = line.split(delimiter, -1);
+                for (int i = 0; i < a.length; i++) {
+                    if (a[i].isBlank()) {
+                        throw new IllegalArgumentException("blank vertex name in line: " + line);
+                    }
+                    if (!st.contains(a[i])) {
+                        st.put(a[i], st.size());
+                    }
+                }
             }
         }
 
@@ -76,13 +86,16 @@ public class SymbolDigraph {
         // second pass builds the digraph by connecting first vertex on each
         // line to all others
         digraph = new Digraph(st.size());
-        in = new In(filename);
-        while (in.hasNextLine()) {
-            String[] a = in.readLine().split(delimiter);
-            int v = st.get(a[0]);
-            for (int i = 1; i < a.length; i++) {
-                int w = st.get(a[i]);
-                digraph.addEdge(v, w);
+        try (In in = new In(filename)) {
+            while (in.hasNextLine()) {
+                String line = in.readLine();
+                if (line.isBlank()) continue;
+                String[] a = line.split(delimiter, -1);
+                int v = st.get(a[0]);
+                for (int i = 1; i < a.length; i++) {
+                    int w = st.get(a[i]);
+                    digraph.addEdge(v, w);
+                }
             }
         }
     }
@@ -100,33 +113,11 @@ public class SymbolDigraph {
      * Returns the integer associated with the vertex named {@code s}.
      * @param s the name of a vertex
      * @return the integer (between 0 and <em>V</em> - 1) associated with the vertex named {@code s}
-     * @deprecated Replaced by {@link #indexOf(String)}.
-     */
-    @Deprecated
-    public int index(String s) {
-        return st.get(s);
-    }
-
-    /**
-     * Returns the integer associated with the vertex named {@code s}.
-     * @param s the name of a vertex
-     * @return the integer (between 0 and <em>V</em> - 1) associated with the vertex named {@code s}
+     * @throws IllegalArgumentException if {@code s} is null or is not a vertex name
      */
     public int indexOf(String s) {
+        if (!st.contains(s)) throw new IllegalArgumentException("unknown vertex: " + s);
         return st.get(s);
-    }
-
-    /**
-     * Returns the name of the vertex associated with the integer {@code v}.
-     * @param  v the integer corresponding to a vertex (between 0 and <em>V</em> - 1)
-     * @return the name of the vertex associated with the integer {@code v}
-     * @throws IllegalArgumentException unless {@code 0 <= v < V}
-     * @deprecated Replaced by {@link #nameOf(int)}.
-     */
-    @Deprecated
-    public String name(int v) {
-        validateVertex(v);
-        return keys[v];
     }
 
     /**
@@ -138,18 +129,6 @@ public class SymbolDigraph {
     public String nameOf(int v) {
         validateVertex(v);
         return keys[v];
-    }
-
-    /**
-     * Returns the digraph associated with the symbol graph. It is the client's responsibility
-     * not to mutate the digraph.
-     *
-     * @return the digraph associated with the symbol digraph
-     * @deprecated Replaced by {@link #digraph()}.
-     */
-    @Deprecated
-    public Digraph G() {
-        return digraph;
     }
 
     /**
@@ -179,9 +158,13 @@ public class SymbolDigraph {
         String delimiter = args[1];
         SymbolDigraph sg = new SymbolDigraph(filename, delimiter);
         Digraph digraph = sg.digraph();
-        while (!StdIn.isEmpty()) {
-            String t = StdIn.readLine();
-            for (int v : digraph.adj(sg.index(t))) {
+        while (StdIn.hasNextLine()) {
+            String source = StdIn.readLine();
+            if (!sg.contains(source)) {
+                StdOut.println(source + " not in database.");
+                continue;
+            }
+            for (int v : digraph.adj(sg.indexOf(source))) {
                 StdOut.println("   " + sg.nameOf(v));
             }
         }

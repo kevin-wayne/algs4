@@ -4,18 +4,18 @@
  *  Dependencies: ST.java Graph.java In.java StdIn.java StdOut.java
  *  Data files:   https://algs4.cs.princeton.edu/41graph/routes.txt
  *                https://algs4.cs.princeton.edu/41graph/movies.txt
- *                https://algs4.cs.princeton.edu/41graph/moviestiny.txt
+ *                https://algs4.cs.princeton.edu/41graph/moviesTiny.txt
  *                https://algs4.cs.princeton.edu/41graph/moviesG.txt
- *                https://algs4.cs.princeton.edu/41graph/moviestopGrossing.txt
+ *                https://algs4.cs.princeton.edu/41graph/moviesTopGrossing.txt
  *
- *  %  java SymbolGraph routes.txt " "
+ *  % java SymbolGraph routes.txt " "
  *  JFK
- *     MCO
- *     ATL
  *     ORD
+ *     ATL
+ *     MCO
  *  LAX
- *     PHX
  *     LAS
+ *     PHX
  *
  *  % java SymbolGraph movies.txt "/"
  *  Tin Men (1987)
@@ -45,7 +45,7 @@ package edu.princeton.cs.algs4;
 
 /**
  *  The {@code SymbolGraph} class represents an undirected graph, where the
- *  vertex names are arbitrary strings.
+ *  vertex names are nonblank strings.
  *  By providing mappings between string vertex names and integers,
  *  it serves as a wrapper around the
  *  {@link Graph} data type, which assumes the vertex names are integers
@@ -75,21 +75,30 @@ public class SymbolGraph {
      * Each line in the file contains
      * the name of a vertex, followed by a list of the names
      * of the vertices adjacent with that vertex, separated by the delimiter.
+     * Blank lines are ignored.
      * @param filename the name of the file
-     * @param delimiter the delimiter between fields
+     * @param delimiter the regular expression separating vertex names
+     * @throws IllegalArgumentException if any vertex name is empty
+     *         or consists entirely of whitespace
      */
     public SymbolGraph(String filename, String delimiter) {
         st = new ST<String, Integer>();
 
         // First pass builds the index by reading strings to associate
         // distinct strings with an index
-        In in = new In(filename);
-        // while (in.hasNextLine()) {
-        while (!in.isEmpty()) {
-            String[] a = in.readLine().split(delimiter);
-            for (int i = 0; i < a.length; i++) {
-                if (!st.contains(a[i]))
-                    st.put(a[i], st.size());
+        try (In in = new In(filename)) {
+            while (in.hasNextLine()) {
+                String line = in.readLine();
+                if (line.isBlank()) continue;
+                String[] a = line.split(delimiter, -1);
+                for (int i = 0; i < a.length; i++) {
+                    if (a[i].isBlank()) {
+                        throw new IllegalArgumentException("blank vertex name in line: " + line);
+                    }
+                    if (!st.contains(a[i])) {
+                        st.put(a[i], st.size());
+                    }
+                }
             }
         }
 
@@ -102,13 +111,16 @@ public class SymbolGraph {
         // second pass builds the graph by connecting first vertex on each
         // line to all others
         graph = new Graph(st.size());
-        in = new In(filename);
-        while (in.hasNextLine()) {
-            String[] a = in.readLine().split(delimiter);
-            int v = st.get(a[0]);
-            for (int i = 1; i < a.length; i++) {
-                int w = st.get(a[i]);
-                graph.addEdge(v, w);
+        try (In in = new In(filename)) {
+            while (in.hasNextLine()) {
+                String line = in.readLine();
+                if (line.isBlank()) continue;
+                String[] a = line.split(delimiter, -1);
+                int v = st.get(a[0]);
+                for (int i = 1; i < a.length; i++) {
+                    int w = st.get(a[i]);
+                    graph.addEdge(v, w);
+                }
             }
         }
     }
@@ -126,34 +138,11 @@ public class SymbolGraph {
      * Returns the integer associated with the vertex named {@code s}.
      * @param s the name of a vertex
      * @return the integer (between 0 and <em>V</em> - 1) associated with the vertex named {@code s}
-     * @deprecated Replaced by {@link #indexOf(String)}.
-     */
-    @Deprecated
-    public int index(String s) {
-        return st.get(s);
-    }
-
-
-    /**
-     * Returns the integer associated with the vertex named {@code s}.
-     * @param s the name of a vertex
-     * @return the integer (between 0 and <em>V</em> - 1) associated with the vertex named {@code s}
+     * @throws IllegalArgumentException if {@code s} is null or is not a vertex name
      */
     public int indexOf(String s) {
+        if (! st.contains(s)) throw new IllegalArgumentException("unknown vertex: " + s);
         return st.get(s);
-    }
-
-    /**
-     * Returns the name of the vertex associated with the integer {@code v}.
-     * @param  v the integer corresponding to a vertex (between 0 and <em>V</em> - 1)
-     * @return the name of the vertex associated with the integer {@code v}
-     * @throws IllegalArgumentException unless {@code 0 <= v < V}
-     * @deprecated Replaced by {@link #nameOf(int)}.
-     */
-    @Deprecated
-    public String name(int v) {
-        validateVertex(v);
-        return keys[v];
     }
 
     /**
@@ -165,17 +154,6 @@ public class SymbolGraph {
     public String nameOf(int v) {
         validateVertex(v);
         return keys[v];
-    }
-
-    /**
-     * Returns the graph associated with the symbol graph. It is the client's responsibility
-     * not to mutate the graph.
-     * @return the graph associated with the symbol graph
-     * @deprecated Replaced by {@link #graph()}.
-     */
-    @Deprecated
-    public Graph G() {
-        return graph;
     }
 
     /**
@@ -208,7 +186,7 @@ public class SymbolGraph {
         while (StdIn.hasNextLine()) {
             String source = StdIn.readLine();
             if (sg.contains(source)) {
-                int s = sg.index(source);
+                int s = sg.indexOf(source);
                 for (int v : graph.adj(s)) {
                     StdOut.println("   " + sg.nameOf(v));
                 }

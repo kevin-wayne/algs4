@@ -138,8 +138,15 @@ public class TST<Value> {
         if (key == null) {
             throw new IllegalArgumentException("calls put() with null key");
         }
-        if (!contains(key)) n++;
-        else if (val == null) n--;       // delete existing key
+        if (!contains(key)) {
+            if (val == null) return;
+            n++;
+        }
+
+        // delete existing key
+        else if (val == null) {
+            n--;
+        }
         root = put(root, key, val, 0);
     }
 
@@ -182,7 +189,8 @@ public class TST<Value> {
                 x = x.mid;
             }
         }
-        return query.substring(0, length);
+        if (length == 0) return null;
+        else return query.substring(0, length);
     }
 
     /**
@@ -208,6 +216,7 @@ public class TST<Value> {
         if (prefix == null) {
             throw new IllegalArgumentException("calls keysWithPrefix() with null argument");
         }
+        if (prefix.isEmpty()) return keys();
         Queue<String> queue = new Queue<String>();
         Node<Value> x = get(root, prefix, 0);
         if (x == null) return queue;
@@ -236,6 +245,7 @@ public class TST<Value> {
      */
     public Iterable<String> keysThatMatch(String pattern) {
         Queue<String> queue = new Queue<String>();
+        if (pattern.isEmpty()) return queue;
         collect(root, new StringBuilder(), 0, pattern, queue);
         return queue;
     }

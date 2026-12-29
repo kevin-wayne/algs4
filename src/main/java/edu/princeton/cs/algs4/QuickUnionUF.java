@@ -74,6 +74,10 @@ public class QuickUnionUF {
      * @throws IllegalArgumentException if {@code n < 0}
      */
     public QuickUnionUF(int n) {
+        if (n < 0) {
+            throw new IllegalArgumentException("number of elements must be nonnegative");
+        }
+
         parent = new int[n];
         count = n;
         for (int i = 0; i < n; i++) {
@@ -84,7 +88,7 @@ public class QuickUnionUF {
     /**
      * Returns the number of sets.
      *
-     * @return the number of sets (between {@code 1} and {@code n})
+     * @return the number of sets
      */
     public int count() {
         return count;

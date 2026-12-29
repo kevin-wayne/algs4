@@ -1,5 +1,5 @@
 /******************************************************************************
- *  Compilation:  javac StaticSetOfInts.java
+ *  Compilation:  javac StaticSETofInts.java
  *  Execution:    none
  *  Dependencies: StdOut.java
  *
@@ -13,9 +13,8 @@ import java.util.Arrays;
 
 /**
  *  The {@code StaticSETofInts} class represents a set of integers.
- *  It supports searching for a given integer is in the set. It accomplishes
- *  this by keeping the set of integers in a sorted array and using
- *  binary search to find the given integer.
+ *  It stores the integers in a sorted array and uses binary search
+ *  to determine whether a given integer is in the set.
  *  <p>
  *  The <em>rank</em> and <em>contains</em> operations take
  *  logarithmic time in the worst case.
@@ -45,9 +44,11 @@ public class StaticSETofInts {
         Arrays.sort(a);
 
         // check for duplicates
-        for (int i = 1; i < a.length; i++)
-            if (a[i] == a[i-1])
-                throw new IllegalArgumentException("Argument arrays contains duplicate keys.");
+        for (int i = 1; i < a.length; i++) {
+            if (a[i] == a[i-1]) {
+                throw new IllegalArgumentException("Argument array contains duplicate keys.");
+            }
+        }
     }
 
     /**

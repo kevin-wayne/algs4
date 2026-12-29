@@ -40,7 +40,7 @@ public class Average {
      * @param args the command-line arguments
      */
     public static void main(String[] args) {
-        int count = 0;       // number input values
+        long count = 0;      // number input values
         double sum = 0.0;    // sum of input values
 
         // read data and compute statistics

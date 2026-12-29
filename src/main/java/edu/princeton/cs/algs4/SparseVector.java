@@ -14,8 +14,8 @@ package edu.princeton.cs.algs4;
 /**
  *  The {@code SparseVector} class represents a <em>d</em>-dimensional mathematical vector.
  *  Vectors are mutable: their values can be changed after they are created.
- *  It includes methods for addition, subtraction,
- *  dot product, scalar product, unit vector, and Euclidean norm.
+ *  It includes methods for vector addition, dot product, scalar
+ *  multiplication, and Euclidean norm.
  *  <p>
  *  The implementation is a symbol table of indices and values for which the vector
  *  coordinates are nonzero. This makes it efficient when most of the vector coordinates
@@ -36,8 +36,11 @@ public class SparseVector {
    /**
      * Initializes a d-dimensional zero vector.
      * @param d the dimension of the vector
+     * @throws IllegalArgumentException if {@code d} is negative
+
      */
     public SparseVector(int d) {
+        if (d < 0) throw new IllegalArgumentException("dimension must be nonnegative");
         this.d  = d;
         this.st = new ST<Integer, Double>();
     }
@@ -47,10 +50,12 @@ public class SparseVector {
      *
      * @param  i the index
      * @param  value the new value
-     * @throws IllegalArgumentException unless i is between 0 and d-1
+     * @throws IllegalArgumentException unless {@code 0 <= i < d}
+     * @throws IllegalArgumentException if {@code value} is NaN or infinite
      */
     public void put(int i, double value) {
         if (i < 0 || i >= d) throw new IllegalArgumentException("Illegal index");
+        if (!Double.isFinite(value)) throw new IllegalArgumentException("Value must be finite");
         if (value == 0.0) st.delete(i);
         else              st.put(i, value);
     }
@@ -110,12 +115,16 @@ public class SparseVector {
 
         // iterate over the vector with the fewest nonzeros
         if (this.st.size() <= that.st.size()) {
-            for (int i : this.st.keys())
-                if (that.st.contains(i)) sum += this.get(i) * that.get(i);
+            for (int i : this.st.keys()) {
+                if (that.st.contains(i))
+                    sum += this.get(i) * that.get(i);
+            }
         }
         else  {
-            for (int i : that.st.keys())
-                if (this.st.contains(i)) sum += this.get(i) * that.get(i);
+            for (int i : that.st.keys()) {
+                if (this.st.contains(i))
+                    sum += this.get(i) * that.get(i);
+            }
         }
         return sum;
     }
@@ -123,15 +132,21 @@ public class SparseVector {
 
     /**
      * Returns the inner product of this vector with the specified array.
+     * Assumes that all entries in the array are finite. This method
+     * examines only the entries corresponding to nonzero coordinates
+     * of this vector.
      *
      * @param  that the array
-     * @return the dot product between this vector and that array
-     * @throws IllegalArgumentException if the dimensions of the vector and the array are not equal
+     * @return the dot product of this vector and the specified array
+     * @throws IllegalArgumentException if the length of the array differs
+     *         from the dimension of this vector
      */
     public double dot(double[] that) {
+        if (this.d != that.length) throw new IllegalArgumentException("Vector lengths disagree");
         double sum = 0.0;
-        for (int i : st.keys())
+        for (int i : st.keys()) {
             sum += that[i] * this.get(i);
+        }
         return sum;
     }
 
@@ -162,10 +177,16 @@ public class SparseVector {
      *
      * @param  alpha the scalar
      * @return the scalar-vector product of this vector with the specified scalar
+     * @throws IllegalArgumentException if {@code alpha} is NaN or infinite
      */
     public SparseVector scale(double alpha) {
+        if (!Double.isFinite(alpha)) {
+            throw new IllegalArgumentException("Scalar alpha must be finite");
+        }
         SparseVector c = new SparseVector(d);
-        for (int i : this.st.keys()) c.put(i, alpha * this.get(i));
+        for (int i : this.st.keys()) {
+            c.put(i, alpha * this.get(i));
+        }
         return c;
     }
 
@@ -186,8 +207,8 @@ public class SparseVector {
 
    /**
      * Returns a string representation of this vector.
-     * @return a string representation of this vector, which consists of the
-     *         vector entries, separates by commas, enclosed in parentheses
+     * @return the nonzero entries as (index, value) pairs in increasing
+     *         order of index, or the empty string if this vector is zero
      */
     public String toString() {
         StringBuilder s = new StringBuilder();

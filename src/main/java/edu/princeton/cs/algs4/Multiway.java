@@ -6,7 +6,7 @@
  *                https://algs4.cs.princeton.edu/24pq/m2.txt
  *                https://algs4.cs.princeton.edu/24pq/m3.txt
  *
- *  Merges together the sorted input stream given as command-line arguments
+ *  Merges together the sorted input streams given as command-line arguments
  *  into a single sorted output stream on standard output.
  *
  *  % more m1.txt
@@ -74,9 +74,16 @@ public class Multiway {
     public static void main(String[] args) {
         int n = args.length;
         In[] streams = new In[n];
-        for (int i = 0; i < n; i++)
-            streams[i] = new In(args[i]);
-        merge(streams);
+        try {
+            for (int i = 0; i < n; i++)
+                streams[i] = new In(args[i]);
+            merge(streams);
+        }
+        finally {
+            for (In stream : streams) {
+                if (stream != null) stream.close();
+            }
+        }
     }
 }
 

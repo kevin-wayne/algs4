@@ -32,7 +32,7 @@ package edu.princeton.cs.algs4;
  *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time in the
  *  worst case, where <em>V</em> is the number of vertices and
  *  <em>E</em> is the number of edges.
- *  (The depth-first search part takes only <em>O</em>(<em>V</em>) time;
+ *  The depth-first search part takes only <em>O</em>(<em>V</em>) time;
  *  however, checking for self-loops and parallel edges takes
  *  &Theta;(<em>V</em> + <em>E</em>) time in the worst case.
  *  Each instance method takes &Theta;(1) time.
@@ -58,11 +58,8 @@ public class Cycle {
      * @param graph the undirected graph
      */
     public Cycle(Graph graph) {
-        // need special case to identify parallel edge as a cycle
-        if (hasParallelEdges(graph)) return;
-
-        // don't need special case to identify self-loop as a cycle
-        // if (hasSelfLoop(graph)) return;
+        // check for self-loops and parallel edges
+        if (hasSelfLoopOrParallelEdge(graph)) return;
 
         marked = new boolean[graph.V()];
         edgeTo = new int[graph.V()];
@@ -72,25 +69,9 @@ public class Cycle {
     }
 
 
-    // does this graph have a self loop?
-    // side effect: initialize cycle to be self loop
-    private boolean hasSelfLoop(Graph graph) {
-        for (int v = 0; v < graph.V(); v++) {
-            for (int w : graph.adj(v)) {
-                if (v == w) {
-                    cycle = new Stack<Integer>();
-                    cycle.push(v);
-                    cycle.push(v);
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    // does this graph have two parallel edges?
-    // side effect: initialize cycle to be two parallel edges
-    private boolean hasParallelEdges(Graph graph) {
+    // does this graph have two parallel edges or a self loop?
+    // side effect: initialize cycle to be two parallel edges or self loop
+    private boolean hasSelfLoopOrParallelEdge(Graph graph) {
         marked = new boolean[graph.V()];
 
         for (int v = 0; v < graph.V(); v++) {
@@ -100,7 +81,7 @@ public class Cycle {
                 if (marked[w]) {
                     cycle = new Stack<Integer>();
                     cycle.push(v);
-                    cycle.push(w);
+                    if (v != w) cycle.push(w);  // parallel edge, not self loop
                     cycle.push(v);
                     return true;
                 }
@@ -124,10 +105,12 @@ public class Cycle {
         return cycle != null;
     }
 
-     /**
-     * Returns a cycle in the graph {@code G}.
-     * @return a cycle if the graph {@code G} has a cycle,
-     *         and {@code null} otherwise
+    /**
+     * Returns a cycle in the graph, if one exists.
+     * The first and last vertices in the sequence are the same.
+     *
+     * @return the sequence of vertices on a cycle,
+     *         or {@code null} if the graph is acyclic
      */
     public Iterable<Integer> cycle() {
         return cycle;

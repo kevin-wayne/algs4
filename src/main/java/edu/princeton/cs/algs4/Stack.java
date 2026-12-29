@@ -7,9 +7,8 @@
  *  A generic stack, implemented using a singly linked list.
  *  Each stack element is of type Item.
  *
- *  This version uses a static nested class Node (to save 8 bytes per
- *  Node), whereas the version in the textbook uses a non-static nested
- *  class (for simplicity).
+ *  This version uses a static nested class for linked-list nodes.
+ *  The textbook version (LinkedStack.java) uses a non-static nested class.
  *
  *  % more tobe.txt
  *  to be or not to - be - - that - - - is
@@ -31,9 +30,8 @@ import java.util.NoSuchElementException;
  *  for peeking at the top item, testing if the stack is empty, and iterating through
  *  the items in LIFO order.
  *  <p>
- *  This implementation uses a singly linked list with a static nested class for
- *  linked-list nodes. See {@link LinkedStack} for the version from the
- *  textbook that uses a non-static nested class.
+ *  This version uses a static nested class for linked-list nodes.
+ *  The textbook version ({@link LinkedStack}) uses a non-static nested class.
  *  See {@link ResizingArrayStack} for a version that uses a resizing array.
  *  The <em>push</em>, <em>pop</em>, <em>peek</em>, <em>size</em>, and <em>is-empty</em>
  *  operations all take constant time in the worst case.
@@ -45,7 +43,7 @@ import java.util.NoSuchElementException;
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
  *
- *  @param <Item> the generic type each item in this stack
+ *  @param <Item> the generic type of each item in this stack
  */
 public class Stack<Item> implements Iterable<Item> {
     private Node<Item> first;     // top of stack

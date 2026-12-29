@@ -16,28 +16,32 @@
  *  3 to 3 (0):  3
  *  3 to 4 (2):  3->5->4
  *  3 to 5 (1):  3->5
- *  3 to 6 (-):  not connected
- *  3 to 7 (-):  not connected
- *  3 to 8 (-):  not connected
- *  3 to 9 (-):  not connected
- *  3 to 10 (-):  not connected
- *  3 to 11 (-):  not connected
- *  3 to 12 (-):  not connected
+ *  3 to 6 (-):  no directed path
+ *  3 to 7 (-):  no directed path
+ *  3 to 8 (-):  no directed path
+ *  3 to 9 (-):  no directed path
+ *  3 to 10 (-):  no directed path
+ *  3 to 11 (-):  no directed path
+ *  3 to 12 (-):  no directed path
  *
  ******************************************************************************/
 
 package edu.princeton.cs.algs4;
 
 /**
- *  The {@code BreadthDirectedFirstPaths} class represents a data type for
+ *  The {@code BreadthFirstDirectedPaths} class represents a data type for
  *  finding shortest paths (number of edges) from a source vertex <em>s</em>
  *  (or set of source vertices) to every other vertex in the digraph.
  *  <p>
  *  This implementation uses breadth-first search.
- *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time in the
- *  worst case, where <em>V</em> is the number of vertices and <em>E</em> is
- *  the number of edges.
- *  Each instance method takes &Theta;(1) time.
+ *  The single-source constructor takes &Theta;(<em>V</em> + <em>E</em>)
+ *  time in the worst case, where <em>V</em> is the number of vertices
+ *  and <em>E</em> is the number of edges. The multiple-source constructor
+ *  also makes one pass through the supplied source vertices, including
+ *  repeated entries.
+ *  The {@code pathTo()} method takes time proportional to the number of
+ *  vertices in the returned path, or constant time if no path exists.
+ *  Each other instance method takes constant time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the digraph).
  *  <p>
  *  For additional documentation,
@@ -54,10 +58,10 @@ public class BreadthFirstDirectedPaths {
     private int[] distTo;      // distTo[v] = length of shortest s->v path
 
     /**
-     * Computes the shortest path from {@code s} and every other vertex in {@code digraph}.
+     * Computes the shortest path from {@code s} to every other vertex in {@code digraph}.
      * @param digraph the digraph
      * @param s the source vertex
-     * @throws IllegalArgumentException unless {@code 0 <= v < V}
+     * @throws IllegalArgumentException unless {@code 0 <= s < V}
      */
     public BreadthFirstDirectedPaths(Digraph digraph, int s) {
         marked = new boolean[digraph.V()];
@@ -85,7 +89,6 @@ public class BreadthFirstDirectedPaths {
         edgeTo = new int[digraph.V()];
         for (int v = 0; v < digraph.V(); v++)
             distTo[v] = INFINITY;
-        validateVertices(sources);
         bfs(digraph, sources);
     }
 
@@ -106,16 +109,25 @@ public class BreadthFirstDirectedPaths {
                 }
             }
         }
+
+        assert check(digraph, s);
     }
 
     // BFS from multiple sources
     private void bfs(Digraph digraph, Iterable<Integer> sources) {
+        if (sources == null) throw new IllegalArgumentException("sources is null");
         Queue<Integer> queue = new Queue<Integer>();
-        for (int s : sources) {
+        for (Integer s : sources) {
+            if (s == null) throw new IllegalArgumentException("a source vertex is null");
+            validateVertex(s);
+            if (marked[s]) continue;   // in case vertex appears more than once
             marked[s] = true;
             distTo[s] = 0;
             queue.enqueue(s);
         }
+
+        if (queue.isEmpty()) throw new IllegalArgumentException("zero source vertices");
+
         while (!queue.isEmpty()) {
             int v = queue.dequeue();
             for (int w : digraph.adj(v)) {
@@ -142,7 +154,7 @@ public class BreadthFirstDirectedPaths {
 
     /**
      * Returns the number of edges in a shortest path from the source {@code s}
-     * (or sources) to vertex {@code v}?
+     * (or sources) to vertex {@code v}.
      * @param v the vertex
      * @return the number of edges in such a shortest path
      *         (or {@code Integer.MAX_VALUE} if there is no such path)
@@ -179,23 +191,83 @@ public class BreadthFirstDirectedPaths {
             throw new IllegalArgumentException("vertex " + v + " is not between 0 and " + (V-1));
     }
 
-    // throw an IllegalArgumentException if vertices is null, has zero vertices,
-    // or has a vertex not between 0 and V-1
-    private void validateVertices(Iterable<Integer> vertices) {
-        if (vertices == null) {
-            throw new IllegalArgumentException("argument is null");
+
+    // check optimality conditions for a single source
+    // (no current check for multiple sources)
+    private boolean check(Digraph digraph, int s) {
+
+        // check that the distance from s to itself is 0
+        if (distTo[s] != 0) {
+            StdOut.println("distance of source " + s + " to itself = " + distTo[s]);
+            return false;
         }
-        int vertexCount = 0;
-        for (Integer v : vertices) {
-            vertexCount++;
-            if (v == null) {
-                throw new IllegalArgumentException("vertex is null");
+
+        // check that marked[] and distTo[] are consistent
+        for (int v = 0; v < digraph.V(); v++) {
+            boolean finite = distTo[v] != INFINITY;
+            if (marked[v] != finite) {
+                StdOut.println("marked[" + v + "] = " + marked[v]);
+                StdOut.println("distTo[" + v + "] = " + distTo[v]);
+                return false;
             }
-            validateVertex(v);
         }
-        if (vertexCount == 0) {
-            throw new IllegalArgumentException("zero vertices");
+
+        // check that for each edge v->w, distTo[w] <= distTo[v] + 1
+        // provided v is reachable from s
+        for (int v = 0; v < digraph.V(); v++) {
+            if (!hasPathTo(v)) continue;
+            for (int w : digraph.adj(v)) {
+                if (!hasPathTo(w)) {
+                    StdOut.println("edge " + v + "->" + w);
+                    StdOut.println("hasPathTo(" + v + ") = " + hasPathTo(v));
+                    StdOut.println("hasPathTo(" + w + ") = " + hasPathTo(w));
+                    return false;
+                }
+                if (distTo[w] > distTo[v] + 1) {
+                    StdOut.println("edge " + v + "->" + w);
+                    StdOut.println("distTo[" + v + "] = " + distTo[v]);
+                    StdOut.println("distTo[" + w + "] = " + distTo[w]);
+                    return false;
+                }
+            }
         }
+
+        // record which predecessor edges edgeTo[w]->w are in the digraph
+        boolean[] hasParentEdge = new boolean[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++) {
+            for (int w : digraph.adj(v)) {
+                if (edgeTo[w] == v) hasParentEdge[w] = true;
+            }
+        }
+
+        // check that v = edgeTo[w] satisfies distTo[w] = distTo[v] + 1
+        // provided w is reachable from s and w != s
+        for (int w = 0; w < digraph.V(); w++) {
+            if (!hasPathTo(w) || w == s) continue;
+            int v = edgeTo[w];
+
+            // check that v->w is an edge of the digraph
+            if (!hasParentEdge[w]) {
+                StdOut.println("no edge " + v + "->" + w);
+                return false;
+            }
+
+            // check that the predecessor is reachable from s
+            if (!hasPathTo(v)) {
+                StdOut.println("predecessor " + v + " of " + w + " is unreachable from " + s);
+                return false;
+            }
+
+            // check distance
+            if (distTo[w] != distTo[v] + 1) {
+                StdOut.println("shortest path edge " + v + "->" + w);
+                StdOut.println("distTo[" + v + "] = " + distTo[v]);
+                StdOut.println("distTo[" + w + "] = " + distTo[w]);
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -222,7 +294,7 @@ public class BreadthFirstDirectedPaths {
             }
 
             else {
-                StdOut.printf("%d to %d (-):  not connected\n", s, v);
+                StdOut.printf("%d to %d (-):  no directed path\n", s, v);
             }
 
         }

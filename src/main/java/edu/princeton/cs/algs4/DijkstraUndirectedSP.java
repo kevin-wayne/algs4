@@ -43,10 +43,12 @@ package edu.princeton.cs.algs4;
  *  where the edge weights are non-negative.
  *  <p>
  *  This implementation uses Dijkstra's algorithm with a binary heap.
- *  The constructor takes &Theta;(<em>E</em> log <em>V</em>) time in the
- *  worst case, where <em>V</em> is the number of vertices and
+ *  The constructor takes O(<em>V</em> + <em>E</em> log <em>V</em>)
+ *  time, where <em>V</em> is the number of vertices and
  *  <em>E</em> is the number of edges.
- *  Each instance method takes &Theta;(1) time.
+ *  The {@code pathTo()} method takes time proportional to the number of
+ *  vertices in the returned path, or constant time if no path exists.
+ *  Each other instance method takes constant time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the
  *  edge-weighted graph).
  *  <p>
@@ -73,40 +75,46 @@ public class DijkstraUndirectedSP {
     private IndexMinPQ<Double> pq;    // priority queue of vertices
 
     /**
-     * Computes a shortest-paths tree from the source vertex {@code s} to every
-     * other vertex in the edge-weighted graph {@code G}.
+     * Computes a shortest-paths tree from the source vertex to every
+     * other vertex in the edge-weighted graph.
      *
-     * @param  G the edge-weighted digraph
+     * @param  graph the edge-weighted graph
      * @param  s the source vertex
-     * @throws IllegalArgumentException if an edge weight is negative
+     * @throws IllegalArgumentException if an edge weight is negative or infinite
      * @throws IllegalArgumentException unless {@code 0 <= s < V}
      */
-    public DijkstraUndirectedSP(EdgeWeightedGraph G, int s) {
-        for (Edge e : G.edges()) {
-            if (e.weight() < 0)
-                throw new IllegalArgumentException("edge " + e + " has negative weight");
+    public DijkstraUndirectedSP(EdgeWeightedGraph graph, int s) {
+        for (int v = 0; v < graph.V(); v++) {
+            for (Edge e : graph.adj(v)) {
+                if (e.weight() < 0) {
+                    throw new IllegalArgumentException("edge " + e + " must have nonnegative weight");
+                }
+                if (!Double.isFinite(e.weight())) {
+                    throw new IllegalArgumentException("edge " + e + " must have finite weight");
+                }
+            }
         }
 
-        distTo = new double[G.V()];
-        edgeTo = new Edge[G.V()];
+        distTo = new double[graph.V()];
+        edgeTo = new Edge[graph.V()];
 
         validateVertex(s);
 
-        for (int v = 0; v < G.V(); v++)
+        for (int v = 0; v < graph.V(); v++)
             distTo[v] = Double.POSITIVE_INFINITY;
         distTo[s] = 0.0;
 
         // relax vertices in order of distance from s
-        pq = new IndexMinPQ<Double>(G.V());
+        pq = new IndexMinPQ<Double>(graph.V());
         pq.insert(s, distTo[s]);
         while (!pq.isEmpty()) {
             int v = pq.delMin();
-            for (Edge e : G.adj(v))
+            for (Edge e : graph.adj(v))
                 relax(e, v);
         }
 
         // check optimality conditions
-        assert check(G, s);
+        assert check(graph, s);
     }
 
     // relax edge e and update pq if changed
@@ -170,34 +178,45 @@ public class DijkstraUndirectedSP {
 
 
     // check optimality conditions:
-    // (i) for all edges e = v-w:            distTo[w] <= distTo[v] + e.weight()
-    // (ii) for all edge e = v-w on the SPT: distTo[w] == distTo[v] + e.weight()
-    private boolean check(EdgeWeightedGraph G, int s) {
-
-        // check that edge weights are non-negative
-        for (Edge e : G.edges()) {
-            if (e.weight() < 0) {
-                System.err.println("negative edge weight detected");
-                return false;
-            }
-        }
+    // (i)  for all edges e = v-w:            distTo[w] <= distTo[v] + e.weight()
+    // (ii) for all edges e = v-w on the SPT: distTo[w] == distTo[v] + e.weight()
+    private boolean check(EdgeWeightedGraph graph, int s) {
 
         // check that distTo[v] and edgeTo[v] are consistent
         if (distTo[s] != 0.0 || edgeTo[s] != null) {
             System.err.println("distTo[s] and edgeTo[s] inconsistent");
             return false;
         }
-        for (int v = 0; v < G.V(); v++) {
-            if (v == s) continue;
-            if (edgeTo[v] == null && distTo[v] != Double.POSITIVE_INFINITY) {
-                System.err.println("distTo[] and edgeTo[] inconsistent");
+
+        // follow the predecessor edges forward from s
+        boolean[] marked = new boolean[graph.V()];
+        Stack<Integer> stack = new Stack<Integer>();
+        marked[s] = true;
+        stack.push(s);
+        while (!stack.isEmpty()) {
+            int v = stack.pop();
+            for (Edge e : graph.adj(v)) {
+                int w = e.other(v);
+                if (e == edgeTo[w] && !marked[w]) {
+                    marked[w] = true;
+                    stack.push(w);
+                }
+            }
+        }
+
+        // check that the tree spans exactly the vertices with finite distance
+        for (int v = 0; v < graph.V(); v++) {
+            if (marked[v]) {
+                if (!Double.isFinite(distTo[v])) return false;
+            }
+            else if (edgeTo[v] != null || distTo[v] != Double.POSITIVE_INFINITY) {
                 return false;
             }
         }
 
         // check that all edges e = v-w satisfy distTo[w] <= distTo[v] + e.weight()
-        for (int v = 0; v < G.V(); v++) {
-            for (Edge e : G.adj(v)) {
+        for (int v = 0; v < graph.V(); v++) {
+            for (Edge e : graph.adj(v)) {
                 int w = e.other(v);
                 if (distTo[v] + e.weight() < distTo[w]) {
                     System.err.println("edge " + e + " not relaxed");
@@ -207,7 +226,7 @@ public class DijkstraUndirectedSP {
         }
 
         // check that all edges e = v-w on SPT satisfy distTo[w] == distTo[v] + e.weight()
-        for (int w = 0; w < G.V(); w++) {
+        for (int w = 0; w < graph.V(); w++) {
             if (edgeTo[w] == null) continue;
             Edge e = edgeTo[w];
             if (w != e.either() && w != e.other(e.either())) return false;
@@ -234,15 +253,15 @@ public class DijkstraUndirectedSP {
      */
     public static void main(String[] args) {
         In in = new In(args[0]);
-        EdgeWeightedGraph G = new EdgeWeightedGraph(in);
+        EdgeWeightedGraph graph = new EdgeWeightedGraph(in);
         int s = Integer.parseInt(args[1]);
 
         // compute shortest paths
-        DijkstraUndirectedSP sp = new DijkstraUndirectedSP(G, s);
+        DijkstraUndirectedSP sp = new DijkstraUndirectedSP(graph, s);
 
 
         // print shortest path
-        for (int t = 0; t < G.V(); t++) {
+        for (int t = 0; t < graph.V(); t++) {
             if (sp.hasPathTo(t)) {
                 StdOut.printf("%d to %d (%.2f)  ", s, t, sp.distTo(t));
                 for (Edge e : sp.pathTo(t)) {

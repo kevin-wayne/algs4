@@ -26,19 +26,26 @@ package edu.princeton.cs.algs4;
  *  <p>
  *  This implementation uses a separate chaining hash table. It requires that
  *  the key type overrides the {@code equals()} and {@code hashCode()} methods.
- *  The expected time per <em>put</em>, <em>contains</em>, or <em>remove</em>
- *  operation is constant, subject to the uniform hashing assumption.
- *  The <em>size</em>, and <em>is-empty</em> operations take constant time.
- *  Construction takes constant time.
+ *  Under the uniform hashing assumption, the <em>get</em> and
+ *  <em>contains</em> operations take constant expected time.
+ *  The <em>put</em> and <em>remove</em> operations take constant
+ *  expected amortized time under the same assumption.
+ *  The <em>size</em> and <em>is-empty</em> operations take constant time.
+ *  The no-argument constructor takes constant time. The constructor
+ *  that takes an initial number of chains takes time proportional to
+ *  the number of chains.
  *  <p>
  *  For additional documentation, see <a href="https://algs4.cs.princeton.edu/34hash">Section 3.4</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
  *  For other implementations, see {@link ST}, {@link BinarySearchST},
  *  {@link SequentialSearchST}, {@link BST}, {@link RedBlackBST}, and
- *  {@link LinearProbingHashST},
+ *  {@link LinearProbingHashST}.
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
+ *
+ *  @param <Key> the type of keys in this symbol table
+ *  @param <Value> the type of values in this symbol table
  */
 public class SeparateChainingHashST<Key, Value> {
     private static final int INIT_CAPACITY = 4;
@@ -58,8 +65,13 @@ public class SeparateChainingHashST<Key, Value> {
     /**
      * Initializes an empty symbol table with {@code m} chains.
      * @param m the initial number of chains
+     * @throws IllegalArgumentException if {@code m < 1}
      */
     public SeparateChainingHashST(int m) {
+        if (m < 1) {
+            throw new IllegalArgumentException("initial number of chains must be positive");
+        }
+
         this.m = m;
         st = (SequentialSearchST<Key, Value>[]) new SequentialSearchST[m];
         for (int i = 0; i < m; i++)
@@ -85,12 +97,13 @@ public class SeparateChainingHashST<Key, Value> {
         return (key.hashCode() & 0x7fffffff) % m;
     }
 
-    // hash function for keys - returns value between 0 and m-1 (assumes m is a power of 2)
-    // (from Java 7 implementation, protects against poor quality hashCode() implementations)
+    // hash function for keys - returns value between 0 and m-1
+    // uses the bit-mixing function from Java 7's HashMap
     private int hash(Key key) {
         int h = key.hashCode();
-        h ^= (h >>> 20) ^ (h >>> 12) ^ (h >>> 7) ^ (h >>> 4);
-        return h & (m-1);
+        h ^= (h >>> 20) ^ (h >>> 12);
+        h ^= (h >>> 7) ^ (h >>> 4);
+        return Math.floorMod(h, m);
     }
 
     /**
@@ -156,11 +169,16 @@ public class SeparateChainingHashST<Key, Value> {
             return;
         }
 
-        // double table size if average length of list >= 10
-        if (n >= 10*m) resize(2*m);
-
+        // grow before inserting a new key if the average chain length is at least 10
         int i = hash(key);
-        if (!st[i].contains(key)) n++;
+        if (!st[i].contains(key)) {
+            if (n >= 10*m) {
+                resize(2*m);
+                i = hash(key);
+            }
+            n++;
+        }
+
         st[i].put(key, val);
     }
 
@@ -175,14 +193,23 @@ public class SeparateChainingHashST<Key, Value> {
         if (key == null) throw new IllegalArgumentException("argument to delete() is null");
 
         int i = hash(key);
-        if (st[i].contains(key)) n--;
+        if (!st[i].contains(key)) return;
         st[i].delete(key);
+        n--;
 
         // halve table size if average length of list <= 2
         if (m > INIT_CAPACITY && n <= 2*m) resize(m/2);
     }
 
-    // return keys in symbol table as an Iterable
+
+    /**
+     * Returns all keys in this symbol table as an {@code Iterable}.
+     * This method takes time proportional to <em>m</em> + <em>n</em>,
+     * where <em>m</em> is the number of chains and <em>n</em>
+     * is the number of key-value pairs.
+     *
+     * @return all keys in this symbol table
+     */
     public Iterable<Key> keys() {
         Queue<Key> queue = new Queue<Key>();
         for (int i = 0; i < m; i++) {

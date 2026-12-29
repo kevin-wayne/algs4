@@ -10,7 +10,7 @@
  *  LAS
  *     JFK
  *     ORD
- *     DEN
+ *     PHX
  *     LAS
  *  DFW
  *     JFK
@@ -60,8 +60,9 @@ package edu.princeton.cs.algs4;
  *  and Kevin Bacon is the distinguished individual, then the client
  *  computes the Kevin Bacon number of every actor in the network.
  *  <p>
- *  The running time is proportional to the number of individuals and
- *  connections in the network. If the connections are given implicitly,
+ *  Once the symbol graph has been constructed, breadth-first search
+ *  takes time proportional to the number of vertices and edges
+ *  in the graph. If the connections are given implicitly,
  *  as in the movie network example (where every two actors are connected
  *  if they appear in the same movie), the efficiency of the algorithm
  *  is improved by allowing both movie and actor vertices and connecting
@@ -80,9 +81,10 @@ public class DegreesOfSeparation {
     private DegreesOfSeparation() { }
 
     /**
-     *  Reads in a social network from a file, and then repeatedly reads in
-     *  individuals from standard input and prints out their degrees of
-     *  separation.
+     *  Reads a symbol graph from a file and vertex names from standard input.
+     *  For each vertex reachable from the specified source, prints the
+     *  vertices on a shortest path from the source to that vertex.
+     *
      *  Takes three command-line arguments: the name of a file,
      *  a delimiter, and the name of the distinguished individual.
      *  Each line in the file contains the name of a vertex, followed by a
@@ -108,7 +110,7 @@ public class DegreesOfSeparation {
         int s = sg.indexOf(source);
         BreadthFirstPaths bfs = new BreadthFirstPaths(graph, s);
 
-        while (!StdIn.isEmpty()) {
+        while (StdIn.hasNextLine()) {
             String sink = StdIn.readLine();
             if (sg.contains(sink)) {
                 int t = sg.indexOf(sink);

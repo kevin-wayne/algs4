@@ -36,7 +36,7 @@ package edu.princeton.cs.algs4;
  *  The {@code GaussianElimination} data type provides methods
  *  to solve a linear system of equations <em>Ax</em> = <em>b</em>,
  *  where <em>A</em> is an <em>m</em>-by-<em>n</em> matrix
- *  and <em>b</em> is a length <em>n</em> vector.
+ *  and <em>b</em> is a length <em>m</em> vector.
  *  <p>
  *  This is a bare-bones implementation that uses Gaussian elimination
  *  with partial pivoting.
@@ -47,12 +47,10 @@ package edu.princeton.cs.algs4;
  *  For an industrial-strength numerical linear algebra library,
  *  see <a href = "http://math.nist.gov/javanumerics/jama/">JAMA</a>.
  *  <p>
- *  This computes correct results if all arithmetic performed is
- *  without floating-point rounding error or arithmetic overflow.
- *  In practice, there will be floating-point rounding error;
- *  partial pivoting helps prevent accumulated floating-point rounding
- *  errors from growing out of control (though it does not
- *  provide any guarantees).
+ *  This implementation uses partial pivoting and an absolute tolerance of
+ *  10<sup>&minus;8</sup> when selecting pivots and testing feasibility.
+ *  Rescaling an equation can therefore change whether the system is
+ *  reported as feasible, even when all arithmetic is exact.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/99scientific">Section 9.9</a>
@@ -64,9 +62,11 @@ package edu.princeton.cs.algs4;
 public class GaussianElimination {
     private static final double EPSILON = 1.0E-8;
 
-    private final int m;      // number of rows
-    private final int n;      // number of columns
-    private double[][] a;     // m-by-(n+1) augmented matrix
+    private final int m;              // number of rows
+    private final int n;              // number of columns
+    private double[][] a;             // m-by-(n+1) augmented matrix
+    private final int[] pivotColumn;  // variable solved for by each pivot row
+    private int rank;
 
     /**
      * Solves the linear system of equations <em>Ax</em> = <em>b</em>,
@@ -75,22 +75,47 @@ public class GaussianElimination {
      *
      * @param  A the <em>m</em>-by-<em>n</em> constraint matrix
      * @param  b the length <em>m</em> right-hand-side vector
-     * @throws IllegalArgumentException if the dimensions disagree, i.e.,
-     *         the length of {@code b} does not equal {@code m}
+     * @throws IllegalArgumentException if {@code A}, {@code b}, or any row
+     *         of {@code A} is null, if {@code A} has no rows, if its rows
+     *         have different lengths, or if the length of {@code b} differs
+     *         from the number of rows
+     * @throws IllegalArgumentException if any entry of {@code A} or {@code b}
+     *         is NaN or infinite
      */
     public GaussianElimination(double[][] A, double[] b) {
+        if (A == null || b == null) {
+            throw new IllegalArgumentException("A and b must be non-null");
+        }
         m = A.length;
-        n = A[0].length;
-
         if (b.length != m) throw new IllegalArgumentException("Dimensions disagree");
+        if (m == 0 || A[0] == null) {
+            throw new IllegalArgumentException("A must have a non-null first row");
+        }
+        n = A[0].length;
+        for (int i = 1; i < m; i++) {
+            if (A[i] == null || A[i].length != n) {
+                throw new IllegalArgumentException("A must be rectangular");
+            }
+        }
 
         // build augmented matrix
         a = new double[m][n+1];
-        for (int i = 0; i < m; i++)
-            for (int j = 0; j < n; j++)
+        pivotColumn = new int[Math.min(m, n)];
+        for (int i = 0; i < A.length; i++) {
+            for (int j = 0; j < n; j++) {
+                if (!Double.isFinite(A[i][j])) {
+                    throw new IllegalArgumentException("matrix coefficients must be finite");
+                }
                 a[i][j] = A[i][j];
-        for (int i = 0; i < m; i++)
+            }
+        }
+
+        for (int i = 0; i < m; i++) {
+            if (!Double.isFinite(b[i])) {
+                throw new IllegalArgumentException("right-hand side must be finite");
+            }
             a[i][n] = b[i];
+        }
 
         forwardElimination();
 
@@ -99,28 +124,24 @@ public class GaussianElimination {
 
     // forward elimination
     private void forwardElimination() {
-        for (int p = 0; p < Math.min(m, n); p++) {
+        for (int col = 0; col < n && rank < m; col++) {
 
             // find pivot row using partial pivoting
-            int max = p;
-            for (int i = p+1; i < m; i++) {
-                if (Math.abs(a[i][p]) > Math.abs(a[max][p])) {
-                    max = i;
-                }
+            int best = rank;
+            for (int i = rank + 1; i < m; i++) {
+                if (Math.abs(a[i][col]) > Math.abs(a[best][col])) best = i;
             }
 
-            // swap
-            swap(p, max);
+            // Skip this column. The same row is available for the next column.
+            if (Math.abs(a[best][col]) <= EPSILON) continue;
 
-            // singular or nearly singular
-            if (Math.abs(a[p][p]) <= EPSILON) {
-                continue;
-            }
-
-            // pivot
-            pivot(p);
+            swap(rank, best);
+            pivot(rank, col);
+            pivotColumn[rank] = col;
+            rank++;
         }
     }
+
 
     // swap row1 and row2
     private void swap(int row1, int row2) {
@@ -129,47 +150,15 @@ public class GaussianElimination {
         a[row2] = temp;
     }
 
-    // pivot on a[p][p]
-    private void pivot(int p) {
-        for (int i = p+1; i < m; i++) {
-            double alpha = a[i][p] / a[p][p];
-            for (int j = p; j <= n; j++) {
-                a[i][j] -= alpha * a[p][j];
+    // pivot on a[row][col]
+    private void pivot(int row, int col) {
+        for (int i = row + 1; i < m; i++) {
+            double alpha = a[i][col] / a[row][col];
+            a[i][col] = 0.0;
+            for (int j = col + 1; j <= n; j++) {
+                a[i][j] -= alpha * a[row][j];
             }
         }
-    }
-
-    /**
-     * Returns a solution to the linear system of equations <em>Ax</em> = <em>b</em>.
-     *
-     * @return a solution <em>x</em> to the linear system of equations
-     *         <em>Ax</em> = <em>b</em>; {@code null} if no such solution
-     */
-    public double[] primal() {
-        // back substitution
-        double[] x = new double[n];
-        for (int i = Math.min(n-1, m-1); i >= 0; i--) {
-            double sum = 0.0;
-            for (int j = i+1; j < n; j++) {
-                sum += a[i][j] * x[j];
-            }
-
-            if (Math.abs(a[i][i]) > EPSILON)
-                x[i] = (a[i][n] - sum) / a[i][i];
-            else if (Math.abs(a[i][n] - sum) > EPSILON)
-                return null;
-        }
-
-        // redundant rows
-        for (int i = n; i < m; i++) {
-            double sum = 0.0;
-            for (int j = 0; j < n; j++) {
-                sum += a[i][j] * x[j];
-            }
-            if (Math.abs(a[i][n] - sum) > EPSILON)
-                return null;
-        }
-        return x;
     }
 
     /**
@@ -180,14 +169,44 @@ public class GaussianElimination {
      *         of equations <em>Ax</em> = <em>b</em>; {@code false} otherwise
      */
     public boolean isFeasible() {
-        return primal() != null;
+        // A row below the pivots represents 0 = a[row][n], to tolerance.
+        for (int row = rank; row < m; row++) {
+            if (Math.abs(a[row][n]) > EPSILON) return false;
+        }
+        return true;
+    }
+
+
+    /**
+     * Returns a solution to the linear system of equations <em>Ax</em> = <em>b</em>.
+     *
+     * @return a solution <em>x</em> to the linear system of equations
+     *         <em>Ax</em> = <em>b</em>; {@code null} if no such solution
+     */
+    public double[] primal() {
+        if (!isFeasible()) return null;
+
+        // back substitution
+        double[] x = new double[n];  // free variables stay zero
+        for (int row = rank - 1; row >= 0; row--) {
+            int col = pivotColumn[row];
+            assert Math.abs(a[row][col]) > EPSILON;
+
+            double sum = 0.0;
+            for (int j = col + 1; j < n; j++) {
+                sum += a[row][j] * x[j];
+            }
+            x[col] = (a[row][n] - sum) / a[row][col];
+        }
+        return x;
     }
 
 
     // check that Ax = b
     private boolean certifySolution(double[][] A, double[] b) {
-        if (!isFeasible()) return true;
         double[] x = primal();
+        if (x == null) return true;  // this solver certifies returned solutions
+
         for (int i = 0; i < m; i++) {
             double sum = 0.0;
             for (int j = 0; j < n; j++) {
@@ -330,6 +349,16 @@ public class GaussianElimination {
         test("test 9 (3-by-4 system, full rank)", A, b);
     }
 
+    // The first column has no pivot; the second column fixes x[1] at 1.
+    private static void test10() {
+        double[][] A = {
+            { 0, 1 },
+            { 0, 0 }
+        };
+        double[] b = { 1, 0 };
+        test("test 10 (2-by-2 system, no pivot in the first column)", A, b);
+    }
+
     /**
      * Unit tests the {@code GaussianElimination} data type.
      *
@@ -345,18 +374,22 @@ public class GaussianElimination {
         test7();
         test8();
         test9();
+        test10();
 
-        // n-by-n random system
-        int n = Integer.parseInt(args[0]);
-        double[][] A = new double[n][n];
-        for (int i = 0; i < n; i++)
+        // m-by-n random system
+        int m = Integer.parseInt(args[0]);
+        int n = m;
+        if (args.length > 1) n = Integer.parseInt(args[1]);
+
+        double[][] A = new double[m][n];
+        for (int i = 0; i < m; i++)
             for (int j = 0; j < n; j++)
                 A[i][j] = StdRandom.uniformInt(1000);
-        double[] b = new double[n];
-        for (int i = 0; i < n; i++)
+        double[] b = new double[m];
+        for (int i = 0; i < m; i++)
             b[i] = StdRandom.uniformInt(1000);
 
-        test(n + "-by-" + n + " (probably nonsingular)", A, b);
+        test("random " + m + "-by-" + n + " system", A, b);
     }
 
 }

@@ -14,8 +14,10 @@ package edu.princeton.cs.algs4;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.Socket;
 
 import java.net.URI;
@@ -43,45 +45,49 @@ import java.util.NoSuchElementException;
  *  <p>
  *  The client should not intermix calls to {@code BinaryIn} with calls
  *  to {@code In}; otherwise unexpected behavior will result.
+ *  <p>
+ *  If a read fails because of an I/O error, the method throws an
+ *  {@link UncheckedIOException} with the original exception as its cause.
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
  */
-public final class BinaryIn {
+public final class BinaryIn implements AutoCloseable {
     private static final int EOF = -1;   // end of file
 
     private BufferedInputStream in;      // the input stream
-    private int buffer;                  // one character buffer
+    private int buffer = 0;              // one character buffer
     private int n;                       // number of bits left in buffer
 
    /**
      * Initializes a binary input stream from standard input.
      */
     public BinaryIn() {
-        in = new BufferedInputStream(System.in);
-        fillBuffer();
+        this(System.in);
     }
 
    /**
      * Initializes a binary input stream from an {@code InputStream}.
      *
      * @param is the {@code InputStream} object
+     * @throws IllegalArgumentException if {@code is} is {@code null}
      */
     public BinaryIn(InputStream is) {
+        if (is == null) throw new IllegalArgumentException("input stream is null");
         in = new BufferedInputStream(is);
-        fillBuffer();
     }
 
    /**
      * Initializes a binary input stream from a socket.
      *
      * @param socket the socket
+     * @throws IllegalArgumentException if {@code socket} is {@code null}
      */
     public BinaryIn(Socket socket) {
+        if (socket == null) throw new IllegalArgumentException("socket is null");
         try {
             InputStream is = socket.getInputStream();
             in = new BufferedInputStream(is);
-            fillBuffer();
         }
         catch (IOException ioe) {
             System.err.println("could not read socket: " + socket);
@@ -92,13 +98,14 @@ public final class BinaryIn {
      * Initializes a binary input stream from a URL.
      *
      * @param url the URL
+     * @throws IllegalArgumentException if {@code url} is {@code null}
      */
     public BinaryIn(URL url) {
+        if (url == null) throw new IllegalArgumentException("URL is null");
         try {
             URLConnection site = url.openConnection();
             InputStream is     = site.getInputStream();
             in = new BufferedInputStream(is);
-            fillBuffer();
         }
         catch (IOException ioe) {
             System.err.println("could not open URL: '" + url + "'");
@@ -107,10 +114,15 @@ public final class BinaryIn {
 
    /**
      * Initializes a binary input stream from a filename or URL name.
+     * If the input stream cannot be opened, {@link #isOpen()} returns
+     * {@code false}.
      *
      * @param name the name of the file or URL
+     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
      */
     public BinaryIn(String name) {
+        if (name == null) throw new IllegalArgumentException("argument is null");
+        if (name.isEmpty()) throw new IllegalArgumentException("argument is the empty string");
 
         try {
             // first try to read file from local file system
@@ -118,24 +130,27 @@ public final class BinaryIn {
             if (file.exists()) {
                 FileInputStream fis = new FileInputStream(file);
                 in = new BufferedInputStream(fis);
-                fillBuffer();
                 return;
             }
 
-            // next try for files included in jar
+            // resource relative to .class file
             URL url = getClass().getResource(name);
+
+            // resource relative to classloader root
+            if (url == null) {
+                url = getClass().getClassLoader().getResource(name);
+            }
 
             // or URL from web
             if (url == null) {
                 URI uri = new URI(name);
                 if (uri.isAbsolute()) url = uri.toURL();
-                else throw new IllegalArgumentException("could not read: '" + name+ "'");
+                else throw new FileNotFoundException(name);
             }
 
             URLConnection site = url.openConnection();
             InputStream is     = site.getInputStream();
             in = new BufferedInputStream(is);
-            fillBuffer();
         }
         catch (IOException | URISyntaxException e) {
             System.err.println("could not open: '" + name + "'");
@@ -148,19 +163,17 @@ public final class BinaryIn {
             n = 8;
         }
         catch (IOException e) {
-            System.err.println("EOF");
-            buffer = EOF;
-            n = -1;
+            throw new UncheckedIOException("could not read from binary input stream", e);
         }
     }
 
     /**
-     * Returns true if this binary input stream exists.
+     * Returns true if this binary input stream is open.
      *
-     * @return {@code true} if this binary input stream exists;
+     * @return {@code true} if this binary input stream is open;
      *         {@code false} otherwise
      */
-    public boolean exists()  {
+    public boolean isOpen()  {
         return in != null;
     }
 
@@ -171,6 +184,8 @@ public final class BinaryIn {
      *         {@code false} otherwise
      */
     public boolean isEmpty() {
+        if (!isOpen()) return true;
+        if (n == 0) fillBuffer();
         return buffer == EOF;
     }
 
@@ -184,7 +199,6 @@ public final class BinaryIn {
         if (isEmpty()) throw new NoSuchElementException("Reading from empty input stream");
         n--;
         boolean bit = ((buffer >> n) & 1) == 1;
-        if (n == 0) fillBuffer();
         return bit;
     }
 
@@ -199,9 +213,8 @@ public final class BinaryIn {
 
         // special case when aligned byte
         if (n == 8) {
-            int x = buffer;
-            fillBuffer();
-            return (char) (x & 0xff);
+            n = 0;
+            return (char) (buffer & 0xff);
         }
 
         // combine last N bits of current buffer with first 8-N bits of new buffer
@@ -366,15 +379,47 @@ public final class BinaryIn {
         return (byte) (c & 0xff);
     }
 
-   /**
-     * Unit tests the {@code BinaryIn} data type.
-     * Reads the name of a file or URL (first command-line argument)
-     * and writes it to a file (second command-line argument).
+    /**
+     * Closes the underlying input stream and discards any unread buffered bits.
+     * Calling this method more than once has no effect.
+     *
+     * @throws IllegalStateException if the underlying stream cannot be closed
+     */
+    @Override
+    public void close() {
+        try {
+            if (in != null) in.close();
+        }
+        catch (IOException e) {
+            throw new IllegalStateException("Could not close BinaryIn", e);
+        }
+        finally {
+            in = null;
+            buffer = EOF;
+            n = 0;
+        }
+    }
+
+    /**
+     * Copies the contents of a file or URL (first command-line argument)
+     * to a file (second command-line argument).
+     * <p>
+     * The output file must be distinct from the input file.
+     * If the output file already exists, its contents are discarded.
      *
      * @param args the command-line arguments
+     * @throws IllegalArgumentException unless exactly two arguments are specified
      */
     public static void main(String[] args) {
+        if (args.length != 2) {
+            throw new IllegalArgumentException("Usage: java BinaryIn input output");
+        }
+
         BinaryIn  in  = new BinaryIn(args[0]);
+        if (!in.isOpen()) {
+            throw new IllegalArgumentException("could not open input: " + args[0]);
+        }
+
         BinaryOut out = new BinaryOut(args[1]);
 
         // read one 8-bit char at a time

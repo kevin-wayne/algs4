@@ -10,7 +10,7 @@
  *  Run depth-first search on an undirected graph.
  *
  *  %  java Graph tinyCG.txt
- *  6 8
+ *  6 vertices, 8 edges
  *  0: 2 1 5
  *  1: 0 2
  *  2: 0 1 3 4
@@ -39,7 +39,9 @@ package edu.princeton.cs.algs4;
  *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time in the
  *  worst case, where <em>V</em> is the number of vertices and
  *  <em>E</em> is the number of edges.
- *  Each instance method takes &Theta;(1) time.
+ *  The {@code pathTo()} method takes time proportional to the number of
+ *  vertices in the returned path, or constant time if no path exists.
+ *  Each other instance method takes constant time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the graph).
  *  <p>
  *  For additional documentation, see

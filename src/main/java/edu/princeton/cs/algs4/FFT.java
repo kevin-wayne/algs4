@@ -109,7 +109,7 @@ public class FFT {
         }
 
         // radix 2 Cooley-Tukey FFT
-        if (n % 2 != 0) {
+        if (n == 0 || n % 2 != 0) {
             throw new IllegalArgumentException("n is not a power of 2");
         }
 
@@ -256,7 +256,7 @@ public class FFT {
 
         // original data
         for (int i = 0; i < n; i++) {
-            x[i] = new Complex(i, 0);
+            // x[i] = new Complex(i, 0);
             x[i] = new Complex(StdRandom.uniformDouble(-1.0, 1.0), 0);
         }
         show(x, "x");

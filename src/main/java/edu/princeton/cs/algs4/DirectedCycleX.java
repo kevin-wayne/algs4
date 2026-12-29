@@ -61,9 +61,9 @@ public class DirectedCycleX {
             }
         }
 
-        // there is a directed cycle in subgraph of vertices with indegree >= 1.
+        // if any vertices remain, the remaining subgraph has a directed cycle
         int[] edgeTo = new int[digraph.V()];
-        int root = -1;  // any vertex with indegree >= -1
+        int root = -1;  // any vertex with positive remaining indegree, or -1 if none
         for (int v = 0; v < digraph.V(); v++) {
             if (indegree[v] == 0) continue;
             else root = v;
@@ -93,7 +93,7 @@ public class DirectedCycleX {
             cycle.push(root);
         }
 
-        assert check();
+        assert check(digraph);
     }
 
     /**
@@ -113,24 +113,36 @@ public class DirectedCycleX {
         return cycle != null;
     }
 
-    // certify that digraph has a directed cycle if it reports one
-    private boolean check() {
 
-        if (hasCycle()) {
-            // verify cycle
-            int first = -1, last = -1;
-            for (int v : cycle()) {
-                if (first == -1) first = v;
-                last = v;
+    // check that the reported cycle is a simple directed cycle
+    private boolean check(Digraph digraph) {
+        if (!hasCycle()) return true;
+        if (cycle.size() < 2) return false;
+
+        boolean[] seen = new boolean[digraph.V()];
+        int first = -1;
+        int last = -1;
+        for (int v : cycle()) {
+            if (v < 0 || v >= digraph.V()) return false;
+            if (first == -1) first = v;
+            else {
+                // each vertex can be the tail of only one cycle edge
+                if (seen[last]) return false;
+                seen[last] = true;
+
+                // check that last->v is an edge
+                boolean adjacent = false;
+                for (int w : digraph.adj(last)) {
+                    if (w == v) {
+                        adjacent = true;
+                        break;
+                    }
+                }
+                if (!adjacent) return false;
             }
-            if (first != last) {
-                System.err.printf("cycle begins with %d and ends with %d\n", first, last);
-                return false;
-            }
+            last = v;
         }
-
-
-        return true;
+        return first == last;
     }
 
 
@@ -140,6 +152,14 @@ public class DirectedCycleX {
         int V = Integer.parseInt(args[0]);
         int E = Integer.parseInt(args[1]);
         int F = Integer.parseInt(args[2]);
+
+        if (F < 0) {
+            throw new IllegalArgumentException("number of extra edges must be nonnegative");
+        }
+        if (V == 0 && F > 0) {
+            throw new IllegalArgumentException("Cannot add edges to a graph with no vertices");
+        }
+
         Digraph digraph = DigraphGenerator.dag(V, E);
 
         // add F extra edges

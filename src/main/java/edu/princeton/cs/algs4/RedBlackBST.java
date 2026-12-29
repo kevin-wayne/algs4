@@ -32,7 +32,7 @@ package edu.princeton.cs.algs4;
 import java.util.NoSuchElementException;
 
 /**
- *  The {@code BST} class represents an ordered symbol table of generic
+ *  The {@code RedBlackBST} class represents an ordered symbol table of generic
  *  key-value pairs.
  *  It supports the usual <em>put</em>, <em>get</em>, <em>contains</em>,
  *  <em>delete</em>, <em>size</em>, and <em>is-empty</em> methods.
@@ -49,19 +49,19 @@ import java.util.NoSuchElementException;
  *  <p>
  *  It requires that
  *  the key type implements the {@code Comparable} interface and calls the
- *  {@code compareTo()} and method to compare two keys. It does not call either
+ *  {@code compareTo()} method to compare two keys. It does not call either
  *  {@code equals()} or {@code hashCode()}.
  *  <p>
  *  This implementation uses a <em>left-leaning red-black BST</em>.
  *  The <em>put</em>, <em>get</em>, <em>contains</em>, <em>remove</em>,
  *  <em>minimum</em>, <em>maximum</em>, <em>ceiling</em>, <em>floor</em>,
- *  <em>rank</em>, and <em>select</em> operations each take
+ *  <em>rank</em>, <em>range count</em>, and <em>select</em> operations each take
  *  &Theta;(log <em>n</em>) time in the worst case, where <em>n</em> is the
  *  number of key-value pairs in the symbol table.
- *  The <em>size</em>, and <em>is-empty</em> operations take &Theta;(1) time.
- *  The <em>keys</em> methods take
+ *  The <em>size</em> and <em>is-empty</em> operations take &Theta;(1) time.
+ *  The <em>range search</em> method takes
  *  <em>O</em>(log <em>n</em> + <em>m</em>) time, where <em>m</em> is
- *  the number of keys returned by the iterator.
+ *  the number of matching keys.
  *  Construction takes &Theta;(1) time.
  *  <p>
  *  For alternative implementations of the symbol table API, see {@link ST},
@@ -74,6 +74,9 @@ import java.util.NoSuchElementException;
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
+ *
+ *  @param <Key> the type of keys in this symbol table
+ *  @param <Value> the type of values in this symbol table
  */
 
 public class RedBlackBST<Key extends Comparable<Key>, Value> {
@@ -114,7 +117,7 @@ public class RedBlackBST<Key extends Comparable<Key>, Value> {
         return x.color == RED;
     }
 
-    // number of node in subtree rooted at x; 0 if x is null
+    // number of nodes in subtree rooted at x; 0 if x is null
     private int size(Node x) {
         if (x == null) return 0;
         return x.size;
@@ -211,7 +214,7 @@ public class RedBlackBST<Key extends Comparable<Key>, Value> {
         else if (cmp > 0) h.right = put(h.right, key, val);
         else              h.val   = val;
 
-        // fix-up any right-leaning links
+        // restore color invariants
         if (isRed(h.right) && !isRed(h.left))      h = rotateLeft(h);
         if (isRed(h.left)  &&  isRed(h.left.left)) h = rotateRight(h);
         if (isRed(h.left)  &&  isRed(h.right))     flipColors(h);
@@ -644,12 +647,25 @@ public class RedBlackBST<Key extends Comparable<Key>, Value> {
     *  Check integrity of red-black tree data structure.
     ***************************************************************************/
     private boolean check() {
-        if (!isBST())            StdOut.println("Not in symmetric order");
-        if (!isSizeConsistent()) StdOut.println("Subtree counts not consistent");
-        if (!isRankConsistent()) StdOut.println("Ranks not consistent");
-        if (!is23())             StdOut.println("Not a 2-3 tree");
-        if (!isBalanced())       StdOut.println("Not balanced");
-        return isBST() && isSizeConsistent() && isRankConsistent() && is23() && isBalanced();
+        boolean blackRoot = isRootBlack();
+        boolean ordered = isBST();
+        boolean sizes = isSizeConsistent();
+        boolean ranks = isRankConsistent();
+        boolean tree23 = is23();
+        boolean balanced = isBalanced();
+
+        if (!blackRoot) StdOut.println("Root is red");
+        if (!ordered)   StdOut.println("Not in symmetric order");
+        if (!sizes)     StdOut.println("Subtree counts not consistent");
+        if (!ranks)     StdOut.println("Ranks not consistent");
+        if (!tree23)    StdOut.println("Not a 2-3 tree");
+        if (!balanced)  StdOut.println("Not balanced");
+        return blackRoot && ordered && sizes && ranks && tree23 && balanced;
+    }
+
+    // is the root black?
+    private boolean isRootBlack() {
+        return !isRed(root);
     }
 
     // does this binary tree satisfy symmetric order?
@@ -685,8 +701,8 @@ public class RedBlackBST<Key extends Comparable<Key>, Value> {
         return true;
     }
 
-    // Does the tree have no red right links, and at most one (left)
-    // red links in a row on any path?
+    // Does the tree have no red right links and no two
+    // consecutive red links on any path?
     private boolean is23() { return is23(root); }
     private boolean is23(Node x) {
         if (x == null) return true;
@@ -726,10 +742,8 @@ public class RedBlackBST<Key extends Comparable<Key>, Value> {
             String key = StdIn.readString();
             st.put(key, i);
         }
-        StdOut.println();
         for (String s : st.keys())
             StdOut.println(s + " " + st.get(s));
-        StdOut.println();
     }
 }
 

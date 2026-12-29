@@ -1,6 +1,6 @@
 /******************************************************************************
  *  Compilation:  javac Out.java
- *  Execution:    java Out
+ *  Execution:    java Out [filename]
  *  Dependencies: none
  *
  *  Writes data of various types to: stdout, file, or socket.
@@ -13,8 +13,8 @@ package edu.princeton.cs.algs4;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.io.UncheckedIOException;
 import java.net.Socket;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +23,21 @@ import java.util.Locale;
 /**
  *  The <code>Out</code> data type provides methods for writing strings and
  *  numbers to various output streams, including standard output, file, and sockets.
+ *  <p>
+ *  Each output method flushes the output stream.
+ *  If an output method or {@link #close()} detects an I/O error,
+ *  it throws an {@link UncheckedIOException}.
+ *  <p>
+ *  If a write is interrupted, some output may be lost without
+ *  an exception being thrown. The underlying {@link PrintWriter}
+ *  may handle an {@link java.io.InterruptedIOException} by setting
+ *  the current thread's interrupt status without setting its error flag.
+ *  <p>
+ *  When writing to standard output, this class throws an
+ *  {@link UncheckedIOException} if it detects a broken pipe.
+ *  This can occur when piping output to a command such as
+ *  {@code head -n 1} that terminates before the program finishes
+ *  writing. The {@link StdOut} class silently ignores such errors.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://introcs.cs.princeton.edu/31datatype">Section 3.1</a> of
@@ -42,14 +57,15 @@ public class Out {
 
     private PrintWriter out;
 
+    private boolean isClosed = false;
+
    /**
      * Initializes an output stream from a {@link OutputStream}.
      *
      * @param  os the {@code OutputStream}
      */
     public Out(OutputStream os) {
-        OutputStreamWriter osw = new OutputStreamWriter(os, CHARSET);
-        out = new PrintWriter(osw, true);
+        out = new PrintWriter(os, false, CHARSET);
     }
 
    /**
@@ -63,7 +79,7 @@ public class Out {
      * Initializes an output stream from a socket.
      *
      * @param  socket the socket
-     * @throws IllegalArgumentException if {@code filename} is {@code null}
+     * @throws IllegalArgumentException if {@code socket} is {@code null}
      * @throws IllegalArgumentException if cannot create output stream from socket
      */
     public Out(Socket socket) {
@@ -72,8 +88,7 @@ public class Out {
         }
         try {
             OutputStream os = socket.getOutputStream();
-            OutputStreamWriter osw = new OutputStreamWriter(os, CHARSET);
-            out = new PrintWriter(osw, true);
+            out = new PrintWriter(os, false, CHARSET);
         }
         catch (IOException e) {
             throw new IllegalArgumentException("could not create output stream from socket", e);
@@ -99,8 +114,7 @@ public class Out {
 
         try {
             OutputStream os = new FileOutputStream(filename);
-            OutputStreamWriter osw = new OutputStreamWriter(os, CHARSET);
-            out = new PrintWriter(osw, true);
+            out = new PrintWriter(os, false, CHARSET);
         }
         catch (IOException e) {
             throw new IllegalArgumentException("could not create file '" + filename + "' for writing", e);
@@ -111,7 +125,25 @@ public class Out {
      * Closes the output stream.
      */
     public void close() {
-        out.close();
+        if (isClosed) return;
+        try {
+            out.close();
+            flushAndCheckForError();
+        }
+        finally {
+            isClosed = true;
+        }
+    }
+
+    // PrintWriter.checkError() flushes the stream if it is open
+    // and checks whether an I/O error has occurred.
+    private void flushAndCheckForError() {
+        if (isClosed) {
+            throw new UncheckedIOException(new IOException("output stream is closed"));
+        }
+        if (out.checkError()) {
+            throw new UncheckedIOException(new IOException("error writing to output stream"));
+        }
     }
 
    /**
@@ -119,6 +151,7 @@ public class Out {
      */
     public void println() {
         out.println();
+        flushAndCheckForError();
     }
 
    /**
@@ -128,6 +161,7 @@ public class Out {
      */
     public void println(Object x) {
         out.println(x);
+        flushAndCheckForError();
     }
 
    /**
@@ -137,6 +171,7 @@ public class Out {
      */
     public void println(boolean x) {
         out.println(x);
+        flushAndCheckForError();
     }
 
    /**
@@ -146,6 +181,7 @@ public class Out {
      */
     public void println(char x) {
         out.println(x);
+        flushAndCheckForError();
     }
 
    /**
@@ -155,6 +191,7 @@ public class Out {
      */
     public void println(double x) {
         out.println(x);
+        flushAndCheckForError();
     }
 
    /**
@@ -164,6 +201,7 @@ public class Out {
      */
     public void println(float x) {
         out.println(x);
+        flushAndCheckForError();
     }
 
    /**
@@ -173,6 +211,7 @@ public class Out {
      */
     public void println(int x) {
         out.println(x);
+        flushAndCheckForError();
     }
 
    /**
@@ -182,6 +221,7 @@ public class Out {
      */
     public void println(long x) {
         out.println(x);
+        flushAndCheckForError();
     }
 
    /**
@@ -193,6 +233,7 @@ public class Out {
      */
     public void println(byte x) {
         out.println(x);
+        flushAndCheckForError();
     }
 
 
@@ -201,7 +242,7 @@ public class Out {
      * Flushes this output stream.
      */
     public void print() {
-        out.flush();
+        flushAndCheckForError();
     }
 
    /**
@@ -211,7 +252,7 @@ public class Out {
      */
     public void print(Object x) {
         out.print(x);
-        out.flush();
+        flushAndCheckForError();
     }
 
    /**
@@ -221,7 +262,7 @@ public class Out {
      */
     public void print(boolean x) {
         out.print(x);
-        out.flush();
+        flushAndCheckForError();
     }
 
    /**
@@ -231,7 +272,7 @@ public class Out {
      */
     public void print(char x) {
         out.print(x);
-        out.flush();
+        flushAndCheckForError();
     }
 
    /**
@@ -241,7 +282,7 @@ public class Out {
      */
     public void print(double x) {
         out.print(x);
-        out.flush();
+        flushAndCheckForError();
     }
 
    /**
@@ -251,7 +292,7 @@ public class Out {
      */
     public void print(float x) {
         out.print(x);
-        out.flush();
+        flushAndCheckForError();
     }
 
    /**
@@ -261,7 +302,7 @@ public class Out {
      */
     public void print(int x) {
         out.print(x);
-        out.flush();
+        flushAndCheckForError();
     }
 
    /**
@@ -271,7 +312,7 @@ public class Out {
      */
     public void print(long x) {
         out.print(x);
-        out.flush();
+        flushAndCheckForError();
     }
 
    /**
@@ -281,7 +322,7 @@ public class Out {
      */
     public void print(byte x) {
         out.print(x);
-        out.flush();
+        flushAndCheckForError();
     }
 
    /**
@@ -293,7 +334,7 @@ public class Out {
      */
     public void printf(String format, Object... args) {
         out.printf(LOCALE, format, args);
-        out.flush();
+        flushAndCheckForError();
     }
 
    /**
@@ -306,7 +347,7 @@ public class Out {
      */
     public void printf(Locale locale, String format, Object... args) {
         out.printf(locale, format, args);
-        out.flush();
+        flushAndCheckForError();
     }
 
 
@@ -323,10 +364,12 @@ public class Out {
         out.println("Test 1");
         out.close();
 
-        // write to a file
-        out = new Out("test.txt");
-        out.println("Test 2");
-        out.close();
+       // write to a file if a filename was specified
+        if (args.length > 0) {
+            out = new Out(args[0]);
+            out.println("Test 2");
+            out.close();
+        }
     }
 
 }

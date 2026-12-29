@@ -16,11 +16,11 @@
  *  9 10 11 12
  *
  *  % java CC mediumG.txt
- *  1 components
+ *  1 component
  *  0 1 2 3 4 5 6 7 8 9 10 ...
  *
  *  % java -Xss50m CC largeG.txt
- *  1 components
+ *  1 component
  *  0 1 2 3 4 5 6 7 8 9 10 ...
  *
  *  Note: This implementation uses a recursive DFS. To avoid needing
@@ -39,7 +39,7 @@ package edu.princeton.cs.algs4;
  *  determines whether two vertices are in the same connected component;
  *  the <em>count</em> operation determines the number of connected
  *  components; and the <em>size</em> operation determines the number
- *  of vertices in the connect component containing a given vertex.
+ *  of vertices in the connected component containing a given vertex.
  *  <p>
  *  The <em>component identifier</em> of a vertex is an integer between
  *  0 and <em>k</em>–1, where <em>k</em> is the number of connected components.
@@ -151,9 +151,9 @@ public class CC {
     }
 
     /**
-     * Returns the number of connected components in the graph {@code G}.
+     * Returns the number of connected components in the graph.
      *
-     * @return the number of connected components in the graph {@code G}
+     * @return the number of connected components in the graph
      */
     public int count() {
         return count;
@@ -214,7 +214,8 @@ public class CC {
 
         // number of connected components
         int m = cc.count();
-        StdOut.println(m + " components");
+        if (m == 1) StdOut.println("1 component");
+        else        StdOut.println(m + " components");
 
         // compute list of vertices in each connected component
         Queue<Integer>[] components = (Queue<Integer>[]) new Queue[m];

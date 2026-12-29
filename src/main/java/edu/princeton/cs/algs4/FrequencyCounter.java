@@ -9,18 +9,23 @@
  *                https://algs4.cs.princeton.edu/31elementary/leipzig1M.txt
  *
  *  Read in a list of words from standard input and print out
- *  the most frequently occurring word that has length greater than
- *  a given threshold.
+ *  the most frequently occurring word whose length is at least
+ *  the specified minimum.
  *
  *  % java FrequencyCounter 1 < tinyTale.txt
  *  it 10
+ *  distinct = 20
+ *  words    = 60
  *
  *  % java FrequencyCounter 8 < tale.txt
  *  business 122
+ *  distinct = 5131
+ *  words    = 14350
  *
  *  % java FrequencyCounter 10 < leipzig1M.txt
  *  government 24763
- *
+ *  distinct = 165555
+ *  words    = 1610829
  *
  ******************************************************************************/
 
@@ -28,8 +33,8 @@ package edu.princeton.cs.algs4;
 
 /**
  *  The {@code FrequencyCounter} class provides a client for
- *  reading in a sequence of words and printing a word (exceeding
- *  a given length) that occurs most frequently. It is useful as
+ *  reading in a sequence of words and printing a word (of length at least the
+ *  specified minimum) that occurs most frequently. It is useful as
  *  a test client for various symbol table implementations.
  *  <p>
  *  For additional documentation, see <a href="https://algs4.cs.princeton.edu/31elementary">Section 3.1</a> of
@@ -45,10 +50,12 @@ public class FrequencyCounter {
 
     /**
      * Reads in a command-line integer and sequence of words from
-     * standard input and prints out a word (whose length exceeds
-     * the threshold) that occurs most frequently to standard output.
-     * It also prints out the number of words whose length exceeds
-     * the threshold and the number of distinct such words.
+     * standard input and prints out a word (of length at least the specified
+     * minimum) that occurs most frequently to standard output.
+     * It also prints out the number of words whose length is at least
+     * the specified minimum and the number of distinct such words.
+     * If no words meet the minimum length requirement, prints
+     * {@code No qualifying words} in place of the word and its frequency.
      *
      * @param args the command-line arguments
      */
@@ -79,7 +86,8 @@ public class FrequencyCounter {
                 max = word;
         }
 
-        StdOut.println(max + " " + st.get(max));
+        if (words > 0) StdOut.println(max + " " + st.get(max));
+        else           StdOut.println("No qualifying words");
         StdOut.println("distinct = " + distinct);
         StdOut.println("words    = " + words);
     }

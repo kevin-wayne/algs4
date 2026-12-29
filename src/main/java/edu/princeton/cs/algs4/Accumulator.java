@@ -5,7 +5,7 @@
  *
  *  Mutable data type that calculates the mean, sample standard
  *  deviation, and sample variance of a stream of real numbers
- *  use a stable, one-pass algorithm.
+ *  using a stable, one-pass algorithm.
  *
  ******************************************************************************/
 
@@ -34,7 +34,7 @@ package edu.princeton.cs.algs4;
  *  @author Kevin Wayne
  */
 public class Accumulator {
-    private int n = 0;          // number of data values
+    private long n = 0;         // number of data values
     private double sum = 0.0;   // sample variance * (n-1)
     private double mu = 0.0;    // sample mean
 
@@ -47,8 +47,12 @@ public class Accumulator {
     /**
      * Adds the specified data value to the accumulator.
      * @param  x the data value
+     * @throws IllegalArgumentException if {@code x} is NaN or infinite
      */
     public void addDataValue(double x) {
+        if (!Double.isFinite(x)) {
+            throw new IllegalArgumentException("data value must be finite");
+        }
         n++;
         double delta = x - mu;
         mu  += delta / n;
@@ -57,15 +61,19 @@ public class Accumulator {
 
     /**
      * Returns the mean of the data values.
-     * @return the mean of the data values
+     * @return the mean of the data values, or {@code Double.NaN} if no
+     *         data values have been added
      */
     public double mean() {
+        if (n == 0) return Double.NaN;
         return mu;
     }
 
     /**
      * Returns the sample variance of the data values.
-     * @return the sample variance of the data values
+     * @return the sample variance of the data values, or
+     *         {@code Double.NaN} if fewer than 2 data values
+     *         have been added
      */
     public double var() {
         if (n <= 1) return Double.NaN;
@@ -74,7 +82,9 @@ public class Accumulator {
 
     /**
      * Returns the sample standard deviation of the data values.
-     * @return the sample standard deviation of the data values
+     * @return the sample standard deviation of the data values, or
+     *         {@code Double.NaN} if fewer than 2 data values
+     *         have been added
      */
     public double stddev() {
         return Math.sqrt(this.var());
@@ -84,7 +94,7 @@ public class Accumulator {
      * Returns the number of data values.
      * @return the number of data values
      */
-    public int count() {
+    public long count() {
         return n;
     }
 
@@ -98,10 +108,9 @@ public class Accumulator {
 
     /**
      * Unit tests the {@code Accumulator} data type.
-     * Reads in a stream of real number from standard input;
-     * adds them to the accumulator; and prints the mean,
-     * sample standard deviation, and sample variance to standard
-     * output.
+     * Reads a stream of real numbers from standard input and
+     * prints the count, mean, sample standard deviation, and
+     * sample variance to standard output.
      *
      * @param args the command-line arguments
      */

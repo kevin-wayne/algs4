@@ -8,16 +8,21 @@
  *                https://algs4.cs.princeton.edu/35applications/ex4.txt
  *
  *  % java FileIndex ex*.txt
+ *  Indexing files
+ *    ex1.txt
+ *    ex2.txt
+ *    ex3.txt
+ *    ex4.txt
  *  age
- *   ex3.txt
- *   ex4.txt
- * best
- *   ex1.txt
- * was
- *   ex1.txt
- *   ex2.txt
- *   ex3.txt
- *   ex4.txt
+ *    ex3.txt
+ *    ex4.txt
+ *  best
+ *    ex1.txt
+ *  was
+ *    ex1.txt
+ *    ex2.txt
+ *    ex3.txt
+ *    ex4.txt
  *
  *  % java FileIndex *.txt
  *
@@ -45,6 +50,12 @@ public class FileIndex {
     // Do not instantiate.
     private FileIndex() { }
 
+    /**
+     * Indexes the specified files and reads query words from standard input.
+     * For each query, prints the paths of all files containing that word.
+     *
+     * @param args the names of the files to index
+     */
     public static void main(String[] args) {
 
         // key = word, value = set of files containing that word
@@ -55,23 +66,24 @@ public class FileIndex {
         for (String filename : args) {
             StdOut.println("  " + filename);
             File file = new File(filename);
-            In in = new In(file);
-            while (!in.isEmpty()) {
-                String word = in.readString();
-                if (!st.contains(word)) st.put(word, new SET<File>());
-                SET<File> set = st.get(word);
-                set.add(file);
+            try (In in = new In(file)) {
+                while (!in.isEmpty()) {
+                    String word = in.readString();
+                    if (!st.contains(word)) st.put(word, new SET<File>());
+                    SET<File> set = st.get(word);
+                    set.add(file);
+                }
             }
         }
 
 
-        // read queries from standard input, one per line
+        // read queries from standard input, one word at a time
         while (!StdIn.isEmpty()) {
             String query = StdIn.readString();
             if (st.contains(query)) {
                 SET<File> set = st.get(query);
                 for (File file : set) {
-                    StdOut.println("  " + file.getName());
+                    StdOut.println("  " + file.getPath());
                 }
             }
         }

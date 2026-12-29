@@ -29,9 +29,11 @@ package edu.princeton.cs.algs4;
  *  see {@link DepthFirstDirectedPaths} and {@link BreadthFirstDirectedPaths}.
  *  <p>
  *  This implementation uses depth-first search.
- *  The constructor takes time proportional to <em>V</em> + <em>E</em>
- *  (in the worst case),
- *  where <em>V</em> is the number of vertices and <em>E</em> is the number of edges.
+ *  The single-source constructor takes &Theta;(<em>V</em> + <em>E</em>)
+ *  time in the worst case, where <em>V</em> is the number of vertices
+ *  and <em>E</em> is the number of edges. The multiple-source constructor
+ *  also makes one pass through the supplied source vertices, including
+ *  repeated entries.
  *  Each instance method takes &Theta;(1) time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the digraph).
  *  See {@link NonrecursiveDirectedDFS} for a nonrecursive implementation.
@@ -62,8 +64,8 @@ public class DirectedDFS {
 
     /**
      * Computes the vertices in a digraph that are
-     * connected to any of a set of source vertices.
-     * @param digraph the graph
+     * reachable from any of a set of source vertices.
+     * @param digraph the digraph
      * @param sources the source vertices
      * @throws IllegalArgumentException if {@code sources} is {@code null}
      * @throws IllegalArgumentException if {@code sources} contains no vertices
@@ -71,11 +73,14 @@ public class DirectedDFS {
      *         for each vertex {@code s} in {@code sources}
      */
     public DirectedDFS(Digraph digraph, Iterable<Integer> sources) {
+        if (sources == null) throw new IllegalArgumentException("sources is null");
         marked = new boolean[digraph.V()];
-        validateVertices(sources);
-        for (int v : sources) {
-            if (!marked[v]) dfs(digraph, v);
+        for (Integer s : sources) {
+            if (s == null) throw new IllegalArgumentException("source vertex is null");
+            validateVertex(s);
+            if (!marked[s]) dfs(digraph, s);
         }
+        if (count == 0) throw new IllegalArgumentException("zero source vertices");
     }
 
     private void dfs(Digraph digraph, int v) {
@@ -88,7 +93,7 @@ public class DirectedDFS {
 
     /**
      * Is there a directed path from the source vertex (or any
-     * of the source vertices) and vertex {@code v}?
+     * of the source vertices) to vertex {@code v}?
      * @param  v the vertex
      * @return {@code true} if there is a directed path, {@code false} otherwise
      * @throws IllegalArgumentException unless {@code 0 <= v < V}
@@ -113,25 +118,6 @@ public class DirectedDFS {
         int V = marked.length;
         if (v < 0 || v >= V)
             throw new IllegalArgumentException("vertex " + v + " is not between 0 and " + (V-1));
-    }
-
-    // throw an IllegalArgumentException if vertices is null, has zero vertices,
-    // or has a vertex not between 0 and V-1
-    private void validateVertices(Iterable<Integer> vertices) {
-        if (vertices == null) {
-            throw new IllegalArgumentException("argument is null");
-        }
-        int vertexCount = 0;
-        for (Integer v : vertices) {
-            vertexCount++;
-            if (v == null) {
-                throw new IllegalArgumentException("vertex is null");
-            }
-            validateVertex(v);
-        }
-        if (vertexCount == 0) {
-            throw new IllegalArgumentException("zero vertices");
-        }
     }
 
     /**

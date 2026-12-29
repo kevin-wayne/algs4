@@ -5,8 +5,8 @@
  *
  *  A mutable data type for an integer counter.
  *
- *  The test clients create n counters and performs trials increment
- *  operations on random counters.
+ *  The test client creates n counters and performs trials increment
+ *  operations, each on a counter chosen uniformly at random.
  *
  * java Counter 6 600000
  *  100140 counter0
@@ -22,6 +22,10 @@ package edu.princeton.cs.algs4;
 
 /**
  *  The {@code Counter} class is a mutable data type to encapsulate a counter.
+ *  <p>
+ *  The natural ordering of counters is inconsistent with {@code equals()}.
+ *  Two distinct counters with the same tally compare as equal,
+ *  even if they have different names.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/12oop">Section 1.2</a> of
@@ -87,14 +91,23 @@ public class Counter implements Comparable<Counter> {
 
 
     /**
-     * Reads two command-line integers n and trials; creates n counters;
-     * increments trials counters at random; and prints results.
+     * Reads two command-line integers {@code n} and {@code trials}.
+     * Creates {@code n} counters and performs {@code trials} increments,
+     * each on a counter chosen uniformly at random.
+     * Prints the resulting counters to standard output.
      *
      * @param args the command-line arguments
      */
     public static void main(String[] args) {
         int n = Integer.parseInt(args[0]);
         int trials = Integer.parseInt(args[1]);
+
+        if (n < 0)
+            throw new IllegalArgumentException("number of counters must be nonnegative");
+        if (trials < 0)
+            throw new IllegalArgumentException("number of trials must be nonnegative");
+        if (n == 0 && trials > 0)
+            throw new IllegalArgumentException("positive trials require at least one counter");
 
         // create n counters
         Counter[] hits = new Counter[n];

@@ -21,8 +21,7 @@ import java.util.NoSuchElementException;
  *  is associated with each key—the client uses this integer to specify
  *  which key to delete or change.
  *  It also supports methods for peeking at the minimum key,
- *  testing if the priority queue is empty, and iterating through
- *  the keys.
+ *  testing if the priority queue is empty, and iteration.
  *  <p>
  *  This implementation uses a binary heap along with an array to associate
  *  keys with integers in the given range.
@@ -31,6 +30,11 @@ import java.util.NoSuchElementException;
  *  operations take &Theta;(log <em>n</em>) time in the worst case,
  *  where <em>n</em> is the number of elements in the priority queue.
  *  Construction takes time proportional to the specified capacity.
+ *  Creating an iterator takes time and extra space proportional
+ *  to the specified capacity, even if the priority queue
+ *  contains only a few keys.
+ *  Each call to the iterator's {@code next()} method takes
+ *  <em>O</em>(log <em>n</em>) time in the worst case.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/24pq">Section 2.4</a> of
@@ -51,8 +55,7 @@ public class IndexMinPQ<Key extends Comparable<Key>> implements Iterable<Integer
     /**
      * Initializes an empty indexed priority queue with indices between {@code 0}
      * and {@code maxN - 1}.
-     * @param  maxN the keys on this priority queue are index from {@code 0}
-     *         {@code maxN - 1}
+     * @param maxN the maximum number of elements in this priority queue
      * @throws IllegalArgumentException if {@code maxN < 0}
      */
     public IndexMinPQ(int maxN) {
@@ -103,12 +106,14 @@ public class IndexMinPQ<Key extends Comparable<Key>> implements Iterable<Integer
      *
      * @param  i an index
      * @param  key the key to associate with index {@code i}
+     * @throws IllegalArgumentException if {@code key} is {@code null}
      * @throws IllegalArgumentException unless {@code 0 <= i < maxN}
      * @throws IllegalArgumentException if there already is an item associated
      *         with index {@code i}
      */
     public void insert(int i, Key key) {
         validateIndex(i);
+        if (key == null) throw new IllegalArgumentException("key is null");
         if (contains(i)) throw new IllegalArgumentException("index is already in the priority queue");
         n++;
         qp[i] = n;
@@ -162,7 +167,7 @@ public class IndexMinPQ<Key extends Comparable<Key>> implements Iterable<Integer
      * @param  i the index of the key to return
      * @return the key associated with index {@code i}
      * @throws IllegalArgumentException unless {@code 0 <= i < maxN}
-     * @throws NoSuchElementException no key is associated with index {@code i}
+     * @throws NoSuchElementException if no key is associated with index {@code i}
      */
     public Key keyOf(int i) {
         validateIndex(i);
@@ -175,11 +180,13 @@ public class IndexMinPQ<Key extends Comparable<Key>> implements Iterable<Integer
      *
      * @param  i the index of the key to change
      * @param  key change the key associated with index {@code i} to this key
+     * @throws IllegalArgumentException if {@code key} is {@code null}
      * @throws IllegalArgumentException unless {@code 0 <= i < maxN}
-     * @throws NoSuchElementException no key is associated with index {@code i}
+     * @throws NoSuchElementException if no key is associated with index {@code i}
      */
     public void changeKey(int i, Key key) {
         validateIndex(i);
+        if (key == null) throw new IllegalArgumentException("key is null");
         if (!contains(i)) throw new NoSuchElementException("index is not in the priority queue");
         keys[i] = key;
         swim(qp[i]);
@@ -191,7 +198,9 @@ public class IndexMinPQ<Key extends Comparable<Key>> implements Iterable<Integer
      *
      * @param  i the index of the key to change
      * @param  key change the key associated with index {@code i} to this key
+     * @throws IllegalArgumentException if {@code key} is {@code null}
      * @throws IllegalArgumentException unless {@code 0 <= i < maxN}
+     * @throws NoSuchElementException if no key is associated with index {@code i}
      * @deprecated Replaced by {@code changeKey(int, Key)}.
      */
     @Deprecated
@@ -204,12 +213,14 @@ public class IndexMinPQ<Key extends Comparable<Key>> implements Iterable<Integer
      *
      * @param  i the index of the key to decrease
      * @param  key decrease the key associated with index {@code i} to this key
+     * @throws IllegalArgumentException if {@code key} is {@code null}
      * @throws IllegalArgumentException unless {@code 0 <= i < maxN}
      * @throws IllegalArgumentException if {@code key >= keyOf(i)}
-     * @throws NoSuchElementException no key is associated with index {@code i}
+     * @throws NoSuchElementException if no key is associated with index {@code i}
      */
     public void decreaseKey(int i, Key key) {
         validateIndex(i);
+        if (key == null) throw new IllegalArgumentException("key is null");
         if (!contains(i)) throw new NoSuchElementException("index is not in the priority queue");
         if (keys[i].compareTo(key) == 0)
             throw new IllegalArgumentException("Calling decreaseKey() with a key equal to the key in the priority queue");
@@ -224,12 +235,14 @@ public class IndexMinPQ<Key extends Comparable<Key>> implements Iterable<Integer
      *
      * @param  i the index of the key to increase
      * @param  key increase the key associated with index {@code i} to this key
+     * @throws IllegalArgumentException if {@code key} is {@code null}
      * @throws IllegalArgumentException unless {@code 0 <= i < maxN}
      * @throws IllegalArgumentException if {@code key <= keyOf(i)}
-     * @throws NoSuchElementException no key is associated with index {@code i}
+     * @throws NoSuchElementException if no key is associated with index {@code i}
      */
     public void increaseKey(int i, Key key) {
         validateIndex(i);
+        if (key == null) throw new IllegalArgumentException("key is null");
         if (!contains(i)) throw new NoSuchElementException("index is not in the priority queue");
         if (keys[i].compareTo(key) == 0)
             throw new IllegalArgumentException("Calling increaseKey() with a key equal to the key in the priority queue");
@@ -244,7 +257,7 @@ public class IndexMinPQ<Key extends Comparable<Key>> implements Iterable<Integer
      *
      * @param  i the index of the key to remove
      * @throws IllegalArgumentException unless {@code 0 <= i < maxN}
-     * @throws NoSuchElementException no key is associated with index {@code i}
+     * @throws NoSuchElementException if no key is associated with index {@code i}
      */
     public void delete(int i) {
         validateIndex(i);
@@ -290,7 +303,7 @@ public class IndexMinPQ<Key extends Comparable<Key>> implements Iterable<Integer
     }
 
     private void sink(int k) {
-        while (2*k <= n) {
+        while (k <= n/2) {
             int j = 2*k;
             if (j < n && greater(j, j+1)) j++;
             if (!greater(k, j)) break;
@@ -305,11 +318,11 @@ public class IndexMinPQ<Key extends Comparable<Key>> implements Iterable<Integer
     ***************************************************************************/
 
     /**
-     * Returns an iterator that iterates over the keys on the
-     * priority queue in ascending order.
-     * The iterator doesn't implement {@code remove()} since it's optional.
+     * Returns an iterator over the indices on this priority queue in
+     * ascending order of their associated keys.
+     * The iterator does not support {@code remove()}.
      *
-     * @return an iterator that iterates over the keys in ascending order
+     * @return an iterator over the indices in ascending order of key
      */
     public Iterator<Integer> iterator() { return new HeapIterator(); }
 

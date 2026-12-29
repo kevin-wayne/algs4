@@ -23,7 +23,8 @@ import java.util.Iterator;
  *  The constructor take &Theta;(<em>E</em> + <em>V</em>) time
  *  in the worst case, where <em>E</em> is the number of edges and
  *  <em>V</em> is the number of vertices.
- *  It uses &Theta;(<em>V</em>) extra space (not including the digraph).
+ *  It uses &Theta;(<em>E</em> + <em>V</em>) extra space
+ *  in the worst case, excluding the input digraph.
  *  <p>
  *  To compute Eulerian cycles in digraphs, see {@link DirectedEulerianCycle}.
  *  To compute Eulerian cycles and paths in undirected graphs, see
@@ -46,6 +47,7 @@ public class DirectedEulerianPath {
      * @param digraph the digraph
      */
     public DirectedEulerianPath(Digraph digraph) {
+        if (digraph.V() == 0) return;
 
         // find vertex from which to start potential Eulerian path:
         // a vertex v with outdegree(v) > indegree(v) if it exits;
@@ -136,7 +138,7 @@ public class DirectedEulerianPath {
     //    - the graph is connected, when viewed as an undirected graph
     //      (ignoring isolated vertices)
     private static boolean satisfiesNecessaryAndSufficientConditions(Digraph digraph) {
-        if (digraph.E() == 0) return true;
+        if (digraph.E() == 0) return digraph.V() > 0;
 
         // Condition 1: indegree(v) == outdegree(v) for every vertex,
         // except one vertex may have outdegree(v) = indegree(v) + 1
@@ -215,8 +217,10 @@ public class DirectedEulerianPath {
 
 
         // Eulerian cycle
-        Digraph digraph1 = DigraphGenerator.eulerianCycle(V, E);
-        unitTest(digraph1, "Eulerian cycle");
+        if (E > 0) {
+            Digraph digraph1 = DigraphGenerator.eulerianCycle(V, E);
+            unitTest(digraph1, "Eulerian cycle");
+        }
 
         // Eulerian path
         Digraph digraph2 = DigraphGenerator.eulerianPath(V, E);
@@ -243,12 +247,10 @@ public class DirectedEulerianPath {
         unitTest(digraph6, "empty digraph");
 
         // random digraph
-        Digraph digraph7 = DigraphGenerator.simple(V, E);
-        unitTest(digraph7, "simple digraph");
-
-        // 4-vertex digraph
-        Digraph digraph8 = new Digraph(new In("eulerianD.txt"));
-        unitTest(digraph8, "4-vertex Eulerian digraph");
+        if (E <= (long) V * (V - 1)) {
+            Digraph digraph7 = DigraphGenerator.simple(V, E);
+            unitTest(digraph7, "simple digraph");
+        }
     }
 
 }

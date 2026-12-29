@@ -29,9 +29,10 @@ import java.util.NoSuchElementException;
  *  is a vertex-indexed array of {@link Bag} objects.
  *  It uses &Theta;(<em>E</em> + <em>V</em>) space, where <em>E</em> is
  *  the number of edges and <em>V</em> is the number of vertices.
- *  All instance methods take &Theta;(1) time. (Though, iterating over
- *  the edges returned by {@link #adj(int)} takes time proportional
- *  to the outdegree of the vertex.)
+ *  The {@code edges()}, {@code toString()}, and {@code toDot()} methods
+ *  take &Theta;(<em>V</em> + <em>E</em>) time. Each other instance method
+ *  takes &Theta;(1) time. Iterating over the edges returned by
+ *  {@link #adj(int)} takes time proportional to outdegree of that vertex.
  *  Constructing an empty edge-weighted digraph with <em>V</em> vertices
  *  takes &Theta;(<em>V</em>) time; constructing an edge-weighted digraph
  *  with <em>E</em> edges and <em>V</em> vertices takes
@@ -75,10 +76,16 @@ public class EdgeWeightedDigraph {
      * @param  E the number of edges
      * @throws IllegalArgumentException if {@code V < 0}
      * @throws IllegalArgumentException if {@code E < 0}
+     * @throws IllegalArgumentException if {@code V == 0} and {@code E > 0}
      */
     public EdgeWeightedDigraph(int V, int E) {
         this(V);
-        if (E < 0) throw new IllegalArgumentException("Number of edges in a Digraph must be non-negative");
+        if (E < 0) {
+            throw new IllegalArgumentException("Number of edges in a Digraph must be non-negative");
+        }
+        if (V == 0 && E > 0) {
+            throw new IllegalArgumentException("Cannot add edges to a graph with no vertices");
+        }
         for (int i = 0; i < E; i++) {
             int v = StdRandom.uniformInt(V);
             int w = StdRandom.uniformInt(V);
@@ -99,6 +106,8 @@ public class EdgeWeightedDigraph {
      * @throws IllegalArgumentException if {@code in} is {@code null}
      * @throws IllegalArgumentException if the endpoints of any edge are not in prescribed range
      * @throws IllegalArgumentException if the number of vertices or edges is negative
+     * @throws IllegalArgumentException if any edge weight is {@code NaN}
+     * @throws IllegalArgumentException if the input stream is in the wrong format
      */
     public EdgeWeightedDigraph(In in) {
         if (in == null) throw new IllegalArgumentException("argument is null");
@@ -298,6 +307,10 @@ public class EdgeWeightedDigraph {
                 s.append(v + " -> " + w + " [label=\"" + e.weight() + "\"]" + NEWLINE);
             }
         }
+        // include all vertices (in case there are isolated vertices)
+        for (int v = 0; v < V; v++) {
+            s.append(v).append(';').append(NEWLINE);
+        }
         s.append("}" + NEWLINE);
         return s.toString();
     }
@@ -308,9 +321,10 @@ public class EdgeWeightedDigraph {
      * @param args the command-line arguments
      */
     public static void main(String[] args) {
-        In in = new In(args[0]);
-        EdgeWeightedDigraph G = new EdgeWeightedDigraph(in);
-        StdOut.println(G);
+        try (In in = new In(args[0])) {
+            EdgeWeightedDigraph G = new EdgeWeightedDigraph(in);
+            StdOut.println(G);
+        }
     }
 
 }

@@ -5,7 +5,7 @@
  *  Data files:   https://algs4.cs.princeton.edu/35applications/tinyTale.txt
  *                https://algs4.cs.princeton.edu/35applications/allowlist.txt
  *
- *  Reads an allowlist of words from a file. Then readsa list of
+ *  Reads an allowlist of words from a file. Then reads a list of
  *  words from standard input and prints all those words that
  *  are in the first file.
  *
@@ -16,10 +16,11 @@
  *  it was the season of light it was the season of darkness
  *  it was the spring of hope it was the winter of despair
  *
- *  % more list.txt
+ *  % more allowlist.txt
  *  was it the of
  *
- *  % java AllowFilter list.txt < tinyTale.txt
+ *  % java AllowFilter allowlist.txt < tinyTale.txt
+ *  [one word per line]
  *  it was the of it was the of
  *  it was the of it was the of
  *  it was the of it was the of
@@ -52,13 +53,14 @@ public class AllowFilter {
         SET<String> set = new SET<String>();
 
         // read in strings and add to set
-        In in = new In(args[0]);
-        while (!in.isEmpty()) {
-            String word = in.readString();
-            set.add(word);
+        try (In in = new In(args[0])) {
+            while (!in.isEmpty()) {
+                String word = in.readString();
+                set.add(word);
+            }
         }
 
-        // read in string from standard input, printing out all exceptions
+        // print words from standard input that are in the allowlist
         while (!StdIn.isEmpty()) {
             String word = StdIn.readString();
             if (set.contains(word))

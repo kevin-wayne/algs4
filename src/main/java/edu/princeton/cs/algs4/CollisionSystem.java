@@ -25,6 +25,20 @@ import java.awt.Color;
  *  moving in the unit box, according to the laws of elastic collision.
  *  This event-based simulation relies on a priority queue.
  *  <p>
+ *  This implementation assumes that collisions can be resolved
+ *  one pair at a time. Simultaneous contacts involving the same
+ *  particle may cause the simulation to process infinitely many
+ *  collisions without advancing the simulation clock.
+ *  <p>
+ *  This implementation uses lazy invalidation of collision events.
+ *  Invalidated events remain in the priority queue until they are
+ *  removed as minimum elements. As a result, the priority queue
+ *  can grow arbitrarily large even with a single particle.
+ *  For example, a particle may bounce many times between the
+ *  vertical walls before hitting a horizontal wall. Each such
+ *  bounce invalidates the previous prediction of the collision
+ *  with the horizontal wall and inserts a new one.
+ *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/61event">Section 6.1</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
@@ -41,6 +55,7 @@ public class CollisionSystem {
 
     /**
      * Initializes a system with the specified collection of particles.
+     * The particles must be distinct objects and must not overlap.
      * The individual particles will be mutated during the simulation.
      *
      * @param  particles the array of particles
@@ -76,7 +91,8 @@ public class CollisionSystem {
         StdDraw.show();
         StdDraw.pause(20);
         if (t < limit) {
-            pq.insert(new Event(t + 1.0 / HZ, null, null));
+            double next = Math.min(t + 1.0 / HZ, limit);
+            pq.insert(new Event(next, null, null));
         }
     }
 
@@ -85,8 +101,15 @@ public class CollisionSystem {
      * Simulates the system of particles for the specified amount of time.
      *
      * @param  limit the amount of time
+     * @throws IllegalArgumentException unless {@code limit} is finite
+     *         and nonnegative
      */
     public void simulate(double limit) {
+        if (!Double.isFinite(limit) || limit < 0.0) {
+            throw new IllegalArgumentException("time limit must be finite and nonnegative");
+        }
+
+        t = 0.0;
 
         // initialize PQ with collision events and redraw event
         pq = new MinPQ<Event>();
@@ -129,8 +152,8 @@ public class CollisionSystem {
     *  and the particles a and b involved.
     *
     *    -  a and b both null:      redraw event
-    *    -  a null, b not null:     collision with vertical wall
-    *    -  a not null, b null:     collision with horizontal wall
+    *    -  a null, b not null:     collision with horizontal wall
+    *    -  a not null, b null:     collision with vertical wall
     *    -  a and b both not null:  binary collision between a and b
     *
     ***************************************************************************/
@@ -184,12 +207,10 @@ public class CollisionSystem {
         // the array of particles
         Particle[] particles;
 
-        // create n random particles
+        // create n random nonoverlapping particles
         if (args.length == 1) {
             int n = Integer.parseInt(args[0]);
-            particles = new Particle[n];
-            for (int i = 0; i < n; i++)
-                particles[i] = new Particle();
+            particles = Particle.randomParticles(n);
         }
 
         // or read from standard input

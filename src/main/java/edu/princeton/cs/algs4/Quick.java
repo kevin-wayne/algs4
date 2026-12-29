@@ -5,7 +5,10 @@
  *  Data files:   https://algs4.cs.princeton.edu/23quicksort/tiny.txt
  *                https://algs4.cs.princeton.edu/23quicksort/words3.txt
  *
- *  Sorts a sequence of strings from standard input using quicksort.
+ *  Reads a sequence of strings from standard input and prints them
+ *  in ascending order twice, first using quicksort and then using
+ *  repeated calls to quickselect.
+ *  Only the first copy of the output is shown in the examples below.
  *
  *  % more tiny.txt
  *  S O R T E X A M P L E
@@ -106,7 +109,7 @@ public class Quick {
      */
     public static Comparable select(Comparable[] a, int k) {
         if (k < 0 || k >= a.length) {
-            throw new IllegalArgumentException("index is not between 0 and " + a.length + ": " + k);
+            throw new IllegalArgumentException("invalid rank " + k + " for array length " + a.length);
         }
         StdRandom.shuffle(a);
         int lo = 0, hi = a.length - 1;

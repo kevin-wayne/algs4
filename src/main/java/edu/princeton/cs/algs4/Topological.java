@@ -60,6 +60,7 @@ public class Topological {
     private Iterable<Integer> order;  // topological order
     private int[] rank;               // rank[v] = rank of vertex v in order
 
+
     /**
      * Determines whether the {@code digraph} has a topological order and, if so,
      * finds such a topological order.
@@ -70,11 +71,8 @@ public class Topological {
         if (!finder.hasCycle()) {
             DepthFirstOrder dfs = new DepthFirstOrder(digraph);
             order = dfs.reversePost();
-            rank = new int[digraph.V()];
-            int i = 0;
-            for (int v : order)
-                rank[v] = i++;
         }
+        initializeRanks(digraph.V());
     }
 
     /**
@@ -88,6 +86,7 @@ public class Topological {
             DepthFirstOrder dfs = new DepthFirstOrder(digraph);
             order = dfs.reversePost();
         }
+        initializeRanks(digraph.V());
     }
 
     /**
@@ -136,6 +135,16 @@ public class Topological {
         else            return -1;
     }
 
+    // initialze the ranks (after the order is computed)
+    private void initializeRanks(int vertices) {
+        rank = new int[vertices];
+        if (order == null) return;
+
+        int i = 0;
+        for (int v : order)
+            rank[v] = i++;
+    }
+
     // throw an IllegalArgumentException unless {@code 0 <= v < V}
     private void validateVertex(int v) {
         int V = rank.length;
@@ -153,6 +162,14 @@ public class Topological {
         String delimiter = args[1];
         SymbolDigraph sg = new SymbolDigraph(filename, delimiter);
         Topological topological = new Topological(sg.digraph());
+
+        // abort if there's a directed cycle
+        if (!topological.hasOrder()) {
+            StdOut.println("Digraph has a directed cycle");
+            return;
+        }
+
+        // print topological order
         for (int v : topological.order()) {
             StdOut.println(sg.nameOf(v));
         }

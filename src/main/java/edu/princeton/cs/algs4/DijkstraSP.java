@@ -35,13 +35,16 @@ package edu.princeton.cs.algs4;
 /**
  *  The {@code DijkstraSP} class represents a data type for solving the
  *  single-source shortest paths problem in edge-weighted digraphs
- *  where the edge weights are non-negative.
+ *  where the edge weights are finite and nonnegative.
  *  <p>
  *  This implementation uses <em>Dijkstra's algorithm</em> with a
  *  <em>binary heap</em>. The constructor takes
- *  &Theta;(<em>E</em> log <em>V</em>) time in the worst case,
+ *  O(<em>V</em> + <em>E</em> log <em>V</em>) time,
  *  where <em>V</em> is the number of vertices and <em>E</em> is
- *  the number of edges. Each instance method takes &Theta;(1) time.
+ *  the number of edges.
+ *  The {@code pathTo()} method takes time proportional to the number of
+ *  vertices in the returned path, or constant time if no path exists.
+ *  Each other instance method takes constant time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the
  *  edge-weighted digraph).
  *  <p>
@@ -71,14 +74,11 @@ public class DijkstraSP {
      *
      * @param  digraph the edge-weighted digraph
      * @param  s the source vertex
-     * @throws IllegalArgumentException if an edge weight is negative
+     * @throws IllegalArgumentException if an edge weight is negative or infinite
      * @throws IllegalArgumentException unless {@code 0 <= s < V}
      */
     public DijkstraSP(EdgeWeightedDigraph digraph, int s) {
-        for (DirectedEdge e : digraph.edges()) {
-            if (e.weight() < 0)
-                throw new IllegalArgumentException("edge " + e + " has negative weight");
-        }
+        validateEdgeWeights(digraph);
 
         distTo = new double[digraph.V()];
         edgeTo = new DirectedEdge[digraph.V()];
@@ -158,27 +158,38 @@ public class DijkstraSP {
 
 
     // check optimality conditions:
-    // (i) for all edges e:            distTo[e.to()] <= distTo[e.from()] + e.weight()
-    // (ii) for all edge e on the SPT: distTo[e.to()] == distTo[e.from()] + e.weight()
+    // (i)  for all edges e:            distTo[e.to()] <= distTo[e.from()] + e.weight()
+    // (ii) for all edges e on the SPT: distTo[e.to()] == distTo[e.from()] + e.weight()
     private boolean check(EdgeWeightedDigraph digraph, int s) {
-
-        // check that edge weights are non-negative
-        for (DirectedEdge e : digraph.edges()) {
-            if (e.weight() < 0) {
-                System.err.println("negative edge weight detected");
-                return false;
-            }
-        }
 
         // check that distTo[v] and edgeTo[v] are consistent
         if (distTo[s] != 0.0 || edgeTo[s] != null) {
             System.err.println("distTo[s] and edgeTo[s] inconsistent");
             return false;
         }
+
+       // follow the predecessor edges forward from s
+        boolean[] marked = new boolean[digraph.V()];
+        Stack<Integer> stack = new Stack<Integer>();
+        marked[s] = true;
+        stack.push(s);
+        while (!stack.isEmpty()) {
+            int v = stack.pop();
+            for (DirectedEdge e : digraph.adj(v)) {
+                int w = e.to();
+                if (e == edgeTo[w] && !marked[w]) {
+                    marked[w] = true;
+                    stack.push(w);
+                }
+            }
+        }
+
+        // check that the tree spans exactly the vertices with finite distance
         for (int v = 0; v < digraph.V(); v++) {
-            if (v == s) continue;
-            if (edgeTo[v] == null && distTo[v] != Double.POSITIVE_INFINITY) {
-                System.err.println("distTo[] and edgeTo[] inconsistent");
+            if (marked[v]) {
+                if (!Double.isFinite(distTo[v])) return false;
+            }
+            else if (edgeTo[v] != null || distTo[v] != Double.POSITIVE_INFINITY) {
                 return false;
             }
         }
@@ -214,6 +225,22 @@ public class DijkstraSP {
         if (v < 0 || v >= V)
             throw new IllegalArgumentException("vertex " + v + " is not between 0 and " + (V-1));
     }
+
+
+    // throw an IllegalArgumentException if any edge weight is negative or infinite
+    private static void validateEdgeWeights(EdgeWeightedDigraph digraph) {
+        for (int v = 0; v < digraph.V(); v++) {
+            for (DirectedEdge e : digraph.adj(v)) {
+                if (e.weight() < 0) {
+                    throw new IllegalArgumentException("edge " + e + " must have nonnegative weight");
+                }
+                if (!Double.isFinite(e.weight())) {
+                    throw new IllegalArgumentException("edge " + e + " must have finite weight");
+                }
+            }
+        }
+    }
+
 
     /**
      * Unit tests the {@code DijkstraSP} data type.

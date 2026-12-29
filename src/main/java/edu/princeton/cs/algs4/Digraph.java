@@ -46,10 +46,11 @@ import java.util.NoSuchElementException;
  *  is a vertex-indexed array of {@link Bag} objects.
  *  It uses &Theta;(<em>E</em> + <em>V</em>) space, where <em>E</em> is
  *  the number of edges and <em>V</em> is the number of vertices.
- *  The <code>reverse()</code> method takes &Theta;(<em>E</em> + <em>V</em>) time
- *  and space; all other instance methods take &Theta;(1) time. (Though, iterating over
- *  the vertices returned by {@link #adj(int)} takes time proportional
- *  to the outdegree of the vertex.)
+ *  The {@code reverse()}, {@code toString()}, and {@code toDot()} methods
+ *  take &Theta;(<em>V</em> + <em>E</em>) time. The {@code reverse()} method
+ *  also uses &Theta;(<em>V</em> + <em>E</em>) space. Each other instance
+ *  method takes &Theta;(1) time. Iterating over the vertices returned by
+ *  {@link #adj(int)} takes time proportional to the outdegree of the vertex.
  *  Constructing an empty digraph with <em>V</em> vertices takes
  *  &Theta;(<em>V</em>) time; constructing a digraph with <em>E</em> edges
  *  and <em>V</em> vertices takes &Theta;(<em>E</em> + <em>V</em>) time.
@@ -133,7 +134,9 @@ public class Digraph {
 
         this.V = digraph.V();
         this.E = digraph.E();
-        if (V < 0) throw new IllegalArgumentException("Number of vertices in a Digraph must be non-negative");
+        if (V < 0) {
+            throw new IllegalArgumentException("Number of vertices in a Digraph must be non-negative");
+        }
 
         // update indegrees
         indegree = new int[V];
@@ -302,6 +305,11 @@ public class Digraph {
                 s.append(v + " -> " + w + NEWLINE);
             }
         }
+
+        // include all vertices (in case there are isolated vertices)
+        for (int v = 0; v < V; v++) {
+            s.append(v).append(';').append(NEWLINE);
+        }
         s.append("}" + NEWLINE);
         return s.toString();
     }
@@ -312,9 +320,10 @@ public class Digraph {
      * @param args the command-line arguments
      */
     public static void main(String[] args) {
-        In in = new In(args[0]);
-        Digraph graph = new Digraph(in);
-        StdOut.println(graph);
+        try (In in = new In(args[0])) {
+            Digraph graph = new Digraph(in);
+            StdOut.println(graph);
+        }
     }
 
 }

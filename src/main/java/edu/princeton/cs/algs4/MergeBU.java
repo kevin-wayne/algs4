@@ -37,8 +37,12 @@ package edu.princeton.cs.algs4;
  *  This sorting algorithm is stable.
  *  It uses &Theta;(<em>n</em>) extra memory (not including the input array).
  *  <p>
+ *  <strong>Warning.</strong> If <em>n</em> is larger than 2<sup>30</sup>,
+ *  the expression {@code len + len} can cause integer overflow and the sort
+ *  can fail.
+ *  <p>
  *  For additional documentation, see
- *  <a href="https://algs4.cs.princeton.edu/21elementary">Section 2.1</a> of
+ *  <a href="https://algs4.cs.princeton.edu/22mergesort">Section 2.2</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
  *
  *  @author Robert Sedgewick

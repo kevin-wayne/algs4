@@ -11,7 +11,7 @@
  *  Runs in O(E + V) time.
  *
  *  %  java Graph tinyCG.txt
- *  6 8
+ *  6 vertices, 8 edges
  *  0: 2 1 5
  *  1: 0 2
  *  2: 0 1 3 4
@@ -48,10 +48,14 @@ package edu.princeton.cs.algs4;
  *  to every other vertex in an undirected graph.
  *  <p>
  *  This implementation uses breadth-first search.
- *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time in the
- *  worst case, where <em>V</em> is the number of vertices and <em>E</em>
- *  is the number of edges.
- *  Each instance method takes &Theta;(1) time.
+ *  The single-source constructor takes &Theta;(<em>V</em> + <em>E</em>)
+ *  time in the worst case, where <em>V</em> is the number of vertices
+ *  and <em>E</em> is the number of edges. The multiple-source constructor
+ *  also makes one pass through the supplied source vertices, including
+ *  repeated entries.
+ *  The {@code pathTo()} method takes time proportional to the number of
+ *  vertices in the returned path, or constant time if no path exists.
+ *  Each other instance method takes constant time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the graph).
  *  <p>
  *  For additional documentation,
@@ -100,7 +104,6 @@ public class BreadthFirstPaths {
         edgeTo = new int[graph.V()];
         for (int v = 0; v < graph.V(); v++)
             distTo[v] = INFINITY;
-        validateVertices(sources);
         bfs(graph, sources);
     }
 
@@ -129,12 +132,19 @@ public class BreadthFirstPaths {
 
     // breadth-first search from multiple sources
     private void bfs(Graph graph, Iterable<Integer> sources) {
+        if (sources == null) throw new IllegalArgumentException("sources is null");
         Queue<Integer> queue = new Queue<Integer>();
-        for (int s : sources) {
+        for (Integer s : sources) {
+            if (s == null) throw new IllegalArgumentException("source vertex is null");
+            validateVertex(s);
+            if (marked[s]) continue;  // in case vertex is repeated
             marked[s] = true;
             distTo[s] = 0;
             queue.enqueue(s);
         }
+
+        if (queue.isEmpty()) throw new IllegalArgumentException("zero source vertices");
+
         while (!queue.isEmpty()) {
             int v = queue.dequeue();
             for (int w : graph.adj(v)) {
@@ -161,7 +171,7 @@ public class BreadthFirstPaths {
 
     /**
      * Returns the number of edges in a shortest path between the source vertex {@code s}
-     * (or sources) and vertex {@code v}?
+     * (or sources) and vertex {@code v}.
      * @param v the vertex
      * @return the number of edges in such a shortest path
      *         (or {@code Integer.MAX_VALUE} if there is no such path)
@@ -191,16 +201,27 @@ public class BreadthFirstPaths {
     }
 
 
-    // check optimality conditions for single source
+    // check optimality conditions for a single source
+    // (no current check for multiple sources)
     private boolean check(Graph graph, int s) {
 
-        // check that the distance of s = 0
+        // check that the distance from s to itself is 0
         if (distTo[s] != 0) {
             StdOut.println("distance of source " + s + " to itself = " + distTo[s]);
             return false;
         }
 
-        // check that for each edge v-w dist[w] <= dist[v] + 1
+        // check that marked[] and distTo[] are consistent
+        for (int v = 0; v < graph.V(); v++) {
+            boolean finite = distTo[v] != INFINITY;
+            if (marked[v] != finite) {
+                StdOut.println("marked[" + v + "] = " + marked[v]);
+                StdOut.println("distTo[" + v + "] = " + distTo[v]);
+                return false;
+            }
+        }
+
+        // check that for each edge v-w, distTo[w] <= distTo[v] + 1
         // provided v is reachable from s
         for (int v = 0; v < graph.V(); v++) {
             for (int w : graph.adj(v)) {
@@ -210,7 +231,7 @@ public class BreadthFirstPaths {
                     StdOut.println("hasPathTo(" + w + ") = " + hasPathTo(w));
                     return false;
                 }
-                if (hasPathTo(v) && (distTo[w] > distTo[v] + 1)) {
+                if (hasPathTo(v) && distTo[w] > distTo[v] + 1) {
                     StdOut.println("edge " + v + "-" + w);
                     StdOut.println("distTo[" + v + "] = " + distTo[v]);
                     StdOut.println("distTo[" + w + "] = " + distTo[w]);
@@ -220,10 +241,25 @@ public class BreadthFirstPaths {
         }
 
         // check that v = edgeTo[w] satisfies distTo[w] = distTo[v] + 1
-        // provided v is reachable from s
+        // provided w is reachable from s and w != s
         for (int w = 0; w < graph.V(); w++) {
             if (!hasPathTo(w) || w == s) continue;
             int v = edgeTo[w];
+
+            // check that v-w is an edge of the graph
+            boolean adjacent = false;
+            for (int x : graph.adj(w)) {
+                if (x == v) {
+                    adjacent = true;
+                    break;
+                }
+            }
+            if (!adjacent) {
+                StdOut.println("no edge " + v + "-" + w);
+                return false;
+            }
+
+            // check distance
             if (distTo[w] != distTo[v] + 1) {
                 StdOut.println("shortest path edge " + v + "-" + w);
                 StdOut.println("distTo[" + v + "] = " + distTo[v]);
@@ -242,24 +278,6 @@ public class BreadthFirstPaths {
             throw new IllegalArgumentException("vertex " + v + " is not between 0 and " + (V-1));
     }
 
-    // throw an IllegalArgumentException if vertices is null, has zero vertices,
-    // or has a vertex not between 0 and V-1
-    private void validateVertices(Iterable<Integer> vertices) {
-        if (vertices == null) {
-            throw new IllegalArgumentException("argument is null");
-        }
-        int vertexCount = 0;
-        for (Integer v : vertices) {
-            vertexCount++;
-            if (v == null) {
-                throw new IllegalArgumentException("vertex is null");
-            }
-            validateVertex(v);
-        }
-        if (vertexCount == 0) {
-            throw new IllegalArgumentException("zero vertices");
-        }
-    }
 
     /**
      * Unit tests the {@code BreadthFirstPaths} data type.

@@ -48,16 +48,20 @@ public class Allowlist {
     private Allowlist() { }
 
     /**
-     * Reads in a sequence of integers from the allowlist file, specified as
-     * a command-line argument. Reads in integers from standard input and
-     * prints to standard output those integers that are not in the file.
+     * Reads integers from the allowlist file specified as a command-line argument.
+     * Reads integers from standard input and prints each one that is absent
+     * from the allowlist, in the order it was read.
      *
      * @param args the command-line arguments
+     * @throws IllegalArgumentException if the allowlist file contains
+     *         the same integer more than once
      */
     public static void main(String[] args) {
-        In in = new In(args[0]);
-        int[] white = in.readAllInts();
-        StaticSETofInts set = new StaticSETofInts(white);
+        int[] allowlist;
+        try (In in = new In(args[0])) {
+            allowlist = in.readAllInts();
+        }
+        StaticSETofInts set = new StaticSETofInts(allowlist);
 
         // Read key, print if not in allowlist.
         while (!StdIn.isEmpty()) {

@@ -6,6 +6,7 @@
  *                https://algs4.cs.princeton.edu/11model/tinyText.txt
  *                https://algs4.cs.princeton.edu/11model/largeAllowlist.txt
  *                https://algs4.cs.princeton.edu/11model/largeText.txt
+ *                https://algs4.cs.princeton.edu/11model/largeAllowlistWithDuplicates.txt
  *
  *  % java BinarySearch tinyAllowlist.txt < tinyText.txt
  *  50
@@ -13,6 +14,21 @@
  *  13
  *
  *  % java BinarySearch largeAllowlist.txt < largeText.txt | more
+ *  499569
+ *  984875
+ *  295754
+ *  207807
+ *  140925
+ *  161828
+ *  [367,966 total values]
+ *
+ *  % more duplicates.txt
+ *  5 2 5
+ *  % echo "2 3 5 3" | java BinarySearch duplicates.txt
+ *  3
+ *  3
+ *
+ *  % java BinarySearch largeAllowlistWithDuplicates.txt < largeText.txt | more
  *  499569
  *  984875
  *  295754
@@ -31,7 +47,7 @@ import java.util.Arrays;
  *  The {@code BinarySearch} class provides a static method for binary
  *  searching for an integer in a sorted array of integers.
  *  <p>
- *  The <em>indexOf</em> operations takes logarithmic time in the worst case.
+ *  The <em>indexOf</em> operation takes logarithmic time in the worst case.
  *  <p>
  *  For additional documentation, see <a href="https://algs4.cs.princeton.edu/11model">Section 1.1</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
@@ -91,8 +107,10 @@ public class BinarySearch {
     public static void main(String[] args) {
 
         // read the integers from a file
-        In in = new In(args[0]);
-        int[] allowlist = in.readAllInts();
+        int[] allowlist;
+        try (In in = new In(args[0])) {
+            allowlist = in.readAllInts();
+        }
 
         // sort the array
         Arrays.sort(allowlist);

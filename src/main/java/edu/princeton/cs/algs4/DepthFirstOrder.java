@@ -42,7 +42,9 @@ package edu.princeton.cs.algs4;
  *  Each constructor takes &Theta;(<em>V</em> + <em>E</em>) time,
  *  where <em>V</em> is the number of vertices and <em>E</em> is the
  *  number of edges.
- *  Each instance method takes &Theta;(1) time.
+ *  The {@code reversePost()} method takes &Theta;(<em>V</em>) time and
+ *  uses &Theta;(<em>V</em>) extra space to build the reverse postorder.
+ *  Each other instance method takes &Theta;(1) time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the digraph).
  *  <p>
  *  For additional documentation,
@@ -58,7 +60,7 @@ public class DepthFirstOrder {
     private int[] post;                // post[v]   = postorder number of v
     private Queue<Integer> preorder;   // vertices in preorder
     private Queue<Integer> postorder;  // vertices in postorder
-    private int preCounter;            // counter or preorder numbering
+    private int preCounter;            // counter for preorder  numbering
     private int postCounter;           // counter for postorder numbering
 
     /**
@@ -89,6 +91,8 @@ public class DepthFirstOrder {
         marked    = new boolean[digraph.V()];
         for (int v = 0; v < digraph.V(); v++)
             if (!marked[v]) dfs(digraph, v);
+
+        assert check();
     }
 
     // run DFS in the digraph from vertex v and compute preorder/postorder
@@ -183,6 +187,11 @@ public class DepthFirstOrder {
             r++;
         }
 
+        if (r != post.length) {
+            StdOut.println("post() returned " + r + " vertices instead of " + post.length);
+            return false;
+        }
+
         // check that pre(v) is consistent with pre()
         r = 0;
         for (int v : pre()) {
@@ -191,6 +200,11 @@ public class DepthFirstOrder {
                 return false;
             }
             r++;
+        }
+
+        if (r != pre.length) {
+            StdOut.println("pre() returned " + r + " vertices instead of " + pre.length);
+            return false;
         }
 
         return true;

@@ -1,11 +1,11 @@
 /******************************************************************************
  *  Compilation:  javac BinaryStdOut.java
- *  Execution:    java BinaryStdOut
+ *  Execution:    java BinaryStdOut n > output.bin
  *  Dependencies: none
  *
  *  Write binary data to standard output, either one 1-bit boolean,
- *  one 8-bit char, one 32-bit int, one 64-bit double, one 32-bit float,
- *  or one 64-bit long at a time.
+ *  one 8-bit byte or char, one 16-bit short, one 32-bit int or float,
+ *  or one 64-bit long or double at a time.
  *
  *  The bytes written are not aligned.
  *
@@ -15,15 +15,23 @@ package edu.princeton.cs.algs4;
 
 import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.io.UncheckedIOException;
 
 /**
- *  The <code>BinaryStdOut</code> class provides static methods for converting
+ *  The {@code BinaryStdOut} class provides static methods for converting
  *  primitive type variables ({@code boolean}, {@code byte}, {@code char},
- *  {@code int}, {@code long}, {@code float}, and {@code double})
- *  to sequences of bits and writing them to standard output.
+ *  {@code short}, {@code int}, {@code long}, {@code float}, and
+ *  {@code double}) to sequences of bits and writing them to standard output.
  *  Uses big-endian (most-significant byte first).
  *  <p>
  *  The client must {@code flush()} the output stream when finished writing bits.
+ *  <p>
+ *  When writing through a {@link PrintStream}, such as {@code System.out},
+ *  an interrupted write may lose data without throwing an exception.
+ *  The {@code PrintStream} may handle an {@link java.io.InterruptedIOException}
+ *  by setting the current thread's interrupt status without setting
+ *  its error flag.
  *  <p>
  *  The client should not intermix calls to {@code BinaryStdOut} with calls
  *  to {@code StdOut} or {@code System.out}; otherwise unexpected behavior
@@ -34,6 +42,7 @@ import java.io.IOException;
  */
 public final class BinaryStdOut {
     private static BufferedOutputStream out;  // output stream (standard output)
+    private static PrintStream standardOutput;
     private static int buffer;                // 8-bit buffer of bits to write
     private static int n;                     // number of bits remaining in buffer
     private static boolean isInitialized;     // has BinaryStdOut been called for first time?
@@ -41,12 +50,25 @@ public final class BinaryStdOut {
     // don't instantiate
     private BinaryStdOut() { }
 
+    // has BinaryStdOut already closed the current standard output stream?
+    private static boolean isClosed() {
+        return !isInitialized && standardOutput != null && standardOutput == System.out;
+    }
+
     // initialize BinaryStdOut
     private static void initialize() {
-        out = new BufferedOutputStream(System.out);
+        ensureOpen();
+        standardOutput = System.out;
+        out = new BufferedOutputStream(standardOutput);
         buffer = 0;
         n = 0;
         isInitialized = true;
+    }
+
+    private static void ensureOpen() {
+        if (isClosed()) {
+            throw new UncheckedIOException(new IOException("standard output is closed"));
+        }
     }
 
    /**
@@ -78,7 +100,7 @@ public final class BinaryStdOut {
                 out.write(x);
             }
             catch (IOException e) {
-                e.printStackTrace();
+                throw new UncheckedIOException(e);
             }
             return;
         }
@@ -95,15 +117,21 @@ public final class BinaryStdOut {
         if (!isInitialized) initialize();
 
         if (n == 0) return;
-        if (n > 0) buffer <<= (8 - n);
+        int paddedByte = buffer << (8 - n);
         try {
-            out.write(buffer);
+            out.write(paddedByte);
         }
         catch (IOException e) {
-            e.printStackTrace();
+            throw new UncheckedIOException(e);
         }
         n = 0;
         buffer = 0;
+    }
+
+    private static void checkForError() {
+        if (standardOutput.checkError()) {
+            throw new UncheckedIOException(new IOException("error writing to standard output"));
+        }
     }
 
    /**
@@ -116,8 +144,9 @@ public final class BinaryStdOut {
             out.flush();
         }
         catch (IOException e) {
-            e.printStackTrace();
+            throw new UncheckedIOException(e);
         }
+        checkForError();
     }
 
    /**
@@ -125,14 +154,18 @@ public final class BinaryStdOut {
      * longer write bits to it.
      */
     public static void close() {
-        flush();
-        try {
-            out.close();
-            isInitialized = false;
+        if (isClosed()) return;
+        if (!isInitialized) initialize();
+        try (BufferedOutputStream stream = out) {
+            flush();
         }
         catch (IOException e) {
-            e.printStackTrace();
+            throw new UncheckedIOException(e);
         }
+        finally {
+            isInitialized = false;
+        }
+        checkForError();
     }
 
 
@@ -164,19 +197,23 @@ public final class BinaryStdOut {
     }
 
    /**
-     * Writes the <em>r</em>-bit int to standard output.
-     * @param x the {@code int} to write.
-     * @param r the number of relevant bits in the char.
-     * @throws IllegalArgumentException if {@code r} is not between 1 and 32.
-     * @throws IllegalArgumentException if {@code x} is not between 0 and 2<sup>r</sup> - 1.
+     * Writes {@code x} to standard output using {@code r} bits.
+     * If {@code r == 32}, this is equivalent to calling {@code write(x)}
+     * and any {@code int} value is permitted.
+     *
+     * @param  x the integer to write
+     * @param  r the number of bits to write
+     * @throws IllegalArgumentException unless {@code 1 <= r <= 32}
+     * @throws IllegalArgumentException if {@code r < 32} and {@code x}
+     *         is outside the range 0 to 2<sup><em>r</em></sup> &minus; 1, inclusive
      */
     public static void write(int x, int r) {
         if (r == 32) {
             write(x);
             return;
         }
-        if (r < 1 || r > 32)        throw new IllegalArgumentException("Illegal value for r = " + r);
-        if (x < 0 || x >= (1 << r)) throw new IllegalArgumentException("Illegal " + r + "-bit char = " + x);
+        if (r < 1 || r > 32)         throw new IllegalArgumentException("Illegal value for r = " + r);
+        if (x < 0 || x >= (1L << r)) throw new IllegalArgumentException("Illegal " + r + "-bit int = " + x);
         for (int i = 0; i < r; i++) {
             boolean bit = ((x >>> (r - i - 1)) & 1) == 1;
             writeBit(bit);
@@ -219,8 +256,8 @@ public final class BinaryStdOut {
     }
 
    /**
-     * Writes the 16-bit int to standard output.
-     * @param x the {@code short} to write.
+     * Writes the 16-bit short to standard output.
+     * @param x the {@code short} to write
      */
     public static void write(short x) {
         writeByte((x >>>  8) & 0xff);
@@ -258,44 +295,64 @@ public final class BinaryStdOut {
     }
 
    /**
-     * Writes the string of 8-bit characters to standard output.
-     * @param s the {@code String} to write.
+     * Writes the string of 8-bit characters to the standard output.
+     * If any character is invalid, no bits are written.
+     *
+     * @param  s the {@code String} to write
      * @throws IllegalArgumentException if any character in the string is not
-     * between 0 and 255.
+     *         between 0 and 255
      */
     public static void write(String s) {
-        for (int i = 0; i < s.length(); i++)
-            write(s.charAt(i));
+        write(s, 8);
     }
 
    /**
      * Writes the string of <em>r</em>-bit characters to standard output.
-     * @param s the {@code String} to write.
-     * @param r the number of relevant bits in each character.
-     * @throws IllegalArgumentException if r is not between 1 and 16.
+     * If any character is invalid, no bits are written.
+     *
+     * @param  s the {@code String} to write
+     * @param  r the number of relevant bits in each character
+     * @throws IllegalArgumentException unless {@code r} is between 1 and 16
      * @throws IllegalArgumentException if any character in the string is not
-     * between 0 and 2<sup>r</sup> - 1.
+     *         between 0 and 2<sup>r</sup> - 1
      */
     public static void write(String s, int r) {
+        ensureOpen();
+
+        if (r < 1 || r > 16) {
+            throw new IllegalArgumentException("Illegal value for r = " + r);
+        }
+
+        // validate all characters before writing any bits
+        for (int i = 0; i < s.length(); i++) {
+            if (s.charAt(i) >= (1 << r)) {
+                throw new IllegalArgumentException("Illegal " + r + "-bit char = " + s.charAt(i));
+            }
+        }
+
         for (int i = 0; i < s.length(); i++)
             write(s.charAt(i), r);
     }
 
-   /**
-     * Tests the methods in this class.
+    /**
+     * Reads a nonnegative integer n as a command-line argument and
+     * writes the integers 0 through n-1 as 32-bit integers to standard output.
      *
      * @param args the command-line arguments
+     * @throws IllegalArgumentException unless exactly one nonnegative integer is specified
      */
     public static void main(String[] args) {
-        int m = Integer.parseInt(args[0]);
+        if (args.length != 1) {
+            throw new IllegalArgumentException("Usage: java BinaryStdOut n");
+        }
+        int n = Integer.parseInt(args[0]);
+        if (n < 0) throw new IllegalArgumentException("n must be nonnegative");
 
-        // write n integers to binary standard output
-        for (int i = 0; i < m; i++) {
+        for (int i = 0; i < n; i++) {
             BinaryStdOut.write(i);
         }
         BinaryStdOut.flush();
     }
-
 }
 
 /******************************************************************************

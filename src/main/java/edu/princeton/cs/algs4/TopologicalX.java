@@ -167,7 +167,12 @@ public class TopologicalX {
             // check that ranks are a permutation of 0 to V-1
             boolean[] found = new boolean[digraph.V()];
             for (int i = 0; i < digraph.V(); i++) {
-                found[rank(i)] = true;
+                int r = rank(i);
+                if (r < 0 || r >= digraph.V()) {
+                    System.err.println("invalid rank " + r + " for vertex " + i);
+                    return false;
+                }
+                found[r] = true;
             }
             for (int i = 0; i < digraph.V(); i++) {
                 if (!found[i]) {
@@ -179,7 +184,7 @@ public class TopologicalX {
             // check that ranks provide a valid topological order
             for (int v = 0; v < digraph.V(); v++) {
                 for (int w : digraph.adj(v)) {
-                    if (rank(v) > rank(w)) {
+                    if (rank(v) >= rank(w)) {
                         System.err.printf("%d-%d: rank(%d) = %d, rank(%d) = %d\n",
                                           v, w, v, rank(v), w, rank(w));
                         return false;
@@ -196,6 +201,7 @@ public class TopologicalX {
                 }
                 r++;
             }
+            if (r != digraph.V()) return false;
         }
 
 
@@ -210,7 +216,12 @@ public class TopologicalX {
             // check that ranks are a permutation of 0 to V-1
             boolean[] found = new boolean[digraph.V()];
             for (int i = 0; i < digraph.V(); i++) {
-                found[rank(i)] = true;
+                int r = rank(i);
+                if (r < 0 || r >= digraph.V()) {
+                    System.err.println("invalid rank " + r + " for vertex " + i);
+                    return false;
+                }
+                found[r] = true;
             }
             for (int i = 0; i < digraph.V(); i++) {
                 if (!found[i]) {
@@ -223,7 +234,7 @@ public class TopologicalX {
             for (int v = 0; v < digraph.V(); v++) {
                 for (DirectedEdge e : digraph.adj(v)) {
                     int w = e.to();
-                    if (rank(v) > rank(w)) {
+                    if (rank(v) >= rank(w)) {
                         System.err.printf("%d-%d: rank(%d) = %d, rank(%d) = %d\n",
                                           v, w, v, rank(v), w, rank(w));
                         return false;
@@ -240,6 +251,7 @@ public class TopologicalX {
                 }
                 r++;
             }
+            if (r != digraph.V()) return false;
         }
 
 
@@ -264,6 +276,13 @@ public class TopologicalX {
         int V = Integer.parseInt(args[0]);
         int E = Integer.parseInt(args[1]);
         int F = Integer.parseInt(args[2]);
+
+        if (F < 0) {
+            throw new IllegalArgumentException("number of extra edges must be nonnegative");
+        }
+        if (V == 0 && F > 0) {
+            throw new IllegalArgumentException("Cannot add edges to a graph with no vertices");
+        }
 
         Digraph digraph1 = DigraphGenerator.dag(V, E);
 

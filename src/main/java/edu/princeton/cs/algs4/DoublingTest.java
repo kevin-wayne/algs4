@@ -33,11 +33,11 @@ public class DoublingTest {
     private DoublingTest() { }
 
     /**
-     * Returns the amount of time to call {@code ThreeSum.count()} with <em>n</em>
-     * random 6-digit integers.
+     * Measures the time to count zero-sum triples in an array of {@code n}
+     * integers chosen uniformly at random from -1,000,000 through 999,999.
+     *
      * @param n the number of integers
-     * @return amount of time (in seconds) to call {@code ThreeSum.count()}
-     *   with <em>n</em> random 6-digit integers
+     * @return the elapsed time in seconds for {@link ThreeSum#count(int[])}
      */
     public static double timeTrial(int n) {
         int[] a = new int[n];
@@ -51,7 +51,7 @@ public class DoublingTest {
 
     /**
      * Prints table of running times to call {@code ThreeSum.count()}
-     * for arrays of size 250, 500, 1000, 2000, and so forth.
+     * for arrays of length 250, 500, 1000, 2000, and so forth.
      *
      * @param args the command-line arguments
      */

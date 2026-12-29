@@ -6,7 +6,7 @@
  *
  *  A generic queue, implemented using a singly linked list.
  *
- *  % java Queue < tobe.txt
+ *  % java LinkedQueue < tobe.txt
  *  to be or not to be (2 left on queue)
  *
  ******************************************************************************/
@@ -28,6 +28,8 @@ import java.util.NoSuchElementException;
  *  for linked-list nodes.  See {@link Queue} for a version that uses a static nested class.
  *  The <em>enqueue</em>, <em>dequeue</em>, <em>peek</em>, <em>size</em>, and <em>is-empty</em>
  *  operations all take constant time in the worst case.
+ *  With assertions enabled, the <em>enqueue</em> and <em>dequeue</em>
+ *  operations take time proportional to the number of items in the queue.
  *  <p>
  *  For additional documentation, see <a href="https://algs4.cs.princeton.edu/13stacks">Section 1.3</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.

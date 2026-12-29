@@ -5,8 +5,7 @@
  *  Data files:   https://algs4.cs.princeton.edu/24pq/tinyPQ.txt
  *
  *  Generic max priority queue implementation with a binary heap.
- *  Can be used with a comparator instead of the natural order,
- *  but the generic Key type must still be Comparable.
+ *  Can be used with a comparator instead of the natural order.
  *
  *  % java MaxPQ < tinyPQ.txt
  *  Q X P (6 left on pq)
@@ -36,10 +35,16 @@ import java.util.NoSuchElementException;
  *  &Theta;(log <em>n</em>) amortized time, where <em>n</em> is the number
  *  of elements in the priority queue. This is an amortized bound
  *  (and not a worst-case bound) because of array resizing operations.
- *  The <em>min</em>, <em>size</em>, and <em>is-empty</em> operations take
+ *  The <em>max</em>, <em>size</em>, and <em>is-empty</em> operations take
  *  &Theta;(1) time in the worst case.
  *  Construction takes time proportional to the specified capacity or the
  *  number of items used to initialize the data structure.
+ *  <p>
+ *  With assertions enabled, each insertion or deletion checks the
+ *  heap invariant and scans the entire underlying array. This takes
+ *  time proportional to the current capacity of the array.
+ *  As a result, iterating over all <em>n</em> keys takes
+ *  &Theta;(<em>n</em><sup>2</sup>) time with assertions enabled.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/24pq">Section 2.4</a> of
@@ -60,8 +65,13 @@ public class MaxPQ<Key> implements Iterable<Key> {
      * Initializes an empty priority queue with the given initial capacity.
      *
      * @param  initCapacity the initial capacity of this priority queue
+     * @throws IllegalArgumentException if {@code initCapacity < 0}
      */
     public MaxPQ(int initCapacity) {
+        if (initCapacity < 0) {
+            throw new IllegalArgumentException("initial capacity must be nonnegative");
+        }
+
         pq = (Key[]) new Object[initCapacity + 1];
         n = 0;
     }
@@ -79,11 +89,11 @@ public class MaxPQ<Key> implements Iterable<Key> {
      *
      * @param  initCapacity the initial capacity of this priority queue
      * @param  comparator the order in which to compare the keys
+     * @throws IllegalArgumentException if {@code initCapacity < 0}
      */
     public MaxPQ(int initCapacity, Comparator<Key> comparator) {
+        this(initCapacity);
         this.comparator = comparator;
-        pq = (Key[]) new Object[initCapacity + 1];
-        n = 0;
     }
 
     /**
@@ -100,12 +110,15 @@ public class MaxPQ<Key> implements Iterable<Key> {
      * Takes time proportional to the number of keys, using sink-based heap construction.
      *
      * @param  keys the array of keys
+     * @throws IllegalArgumentException if any element of {@code keys} is {@code null}
      */
     public MaxPQ(Key[] keys) {
         n = keys.length;
         pq = (Key[]) new Object[keys.length + 1];
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < n; i++) {
+            if (keys[i] == null) throw new IllegalArgumentException("key is null");
             pq[i+1] = keys[i];
+        }
         for (int k = n/2; k >= 1; k--)
             sink(k);
         assert isMaxHeap();
@@ -158,8 +171,10 @@ public class MaxPQ<Key> implements Iterable<Key> {
      * Adds a new key to this priority queue.
      *
      * @param  x the new key to add to this priority queue
+     * @throws IllegalArgumentException if {@code x} is {@code null}
      */
     public void insert(Key x) {
+        if (x == null) throw new IllegalArgumentException("key is null");
 
         // double size of array if necessary
         if (n == pq.length - 1) resize(2 * pq.length);
@@ -200,7 +215,7 @@ public class MaxPQ<Key> implements Iterable<Key> {
     }
 
     private void sink(int k) {
-        while (2*k <= n) {
+        while (k <= n/2) {
             int j = 2*k;
             if (j < n && less(j, j+1)) j++;
             if (!less(k, j)) break;
@@ -241,7 +256,7 @@ public class MaxPQ<Key> implements Iterable<Key> {
 
     // is subtree of pq[1..n] rooted at k a max heap?
     private boolean isMaxHeapOrdered(int k) {
-        if (k > n) return true;
+        if (k > n/2) return true;
         int left = 2*k;
         int right = 2*k + 1;
         if (left  <= n && less(k, left))  return false;
@@ -270,13 +285,14 @@ public class MaxPQ<Key> implements Iterable<Key> {
         // create a new pq
         private MaxPQ<Key> copy;
 
-        // add all items to copy of heap
-        // takes linear time since already in heap order so no keys move
+        // copy the heap in linear time
         public HeapIterator() {
-            if (comparator == null) copy = new MaxPQ<Key>(size());
-            else                    copy = new MaxPQ<Key>(size(), comparator);
-            for (int i = 1; i <= n; i++)
-                copy.insert(pq[i]);
+            copy = new MaxPQ<Key>(n, comparator);
+            copy.n = n;
+            for (int i = 1; i <= n; i++) {
+                copy.pq[i] = pq[i];
+            }
+            assert copy.isMaxHeap();
         }
 
         public boolean hasNext()  { return !copy.isEmpty();                     }

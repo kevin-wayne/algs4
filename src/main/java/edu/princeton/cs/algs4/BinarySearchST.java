@@ -28,8 +28,8 @@ package edu.princeton.cs.algs4;
 import java.util.NoSuchElementException;
 
 /**
- *  The {@code BST} class represents an ordered symbol table of generic
- *  key-value pairs.
+ *  The {@code BinarySearchST} class represents an ordered symbol table
+ *  of generic key-value pairs.
  *  It supports the usual <em>put</em>, <em>get</em>, <em>contains</em>,
  *  <em>delete</em>, <em>size</em>, and <em>is-empty</em> methods.
  *  It also provides ordered methods for finding the <em>minimum</em>,
@@ -45,25 +45,38 @@ import java.util.NoSuchElementException;
  *  <p>
  *  It requires that
  *  the key type implements the {@code Comparable} interface and calls the
- *  {@code compareTo()} and method to compare two keys. It does not call either
+ *  {@code compareTo()} method to compare two keys. It does not call either
  *  {@code equals()} or {@code hashCode()}.
  *  <p>
  *  This implementation uses a <em>sorted array</em>.
  *  The <em>put</em> and <em>remove</em> operations take &Theta;(<em>n</em>)
  *  time in the worst case.
- *  The <em>contains</em>, <em>ceiling</em>, <em>floor</em>,
- *  and <em>rank</em> operations take &Theta;(log <em>n</em>) time in the worst
- *  case.
+ *  The <em>get</em>, <em>contains</em>, <em>ceiling</em>, <em>floor</em>,
+ *  <em>rank</em>, and <em>range count</em> operations take
+ *  &Theta;(log <em>n</em>) time in the worst case.
  *  The <em>size</em>, <em>is-empty</em>, <em>minimum</em>, <em>maximum</em>,
  *  and <em>select</em> operations take &Theta;(1) time.
- *  Construction takes &Theta;(1) time.
+ *  The <em>range search</em> method takes
+ *  <em>O</em>(log <em>n</em> + <em>m</em>) time, where <em>m</em> is
+ *  the number of matching keys.
+ *  The no-argument constructor takes constant time. The constructor with a
+ *  specified initial capacity takes time proportional to that capacity.
+ *  With assertions enabled, checking internal invariants after
+ *  an insertion or deletion takes &Theta;(<em>m</em> + <em>n</em> log <em>n</em>)
+ *  time, where <em>m</em> is the capacity of the underlying arrays.
  *  <p>
  *  For alternative implementations of the symbol table API,
  *  see {@link ST}, {@link BST}, {@link SequentialSearchST}, {@link RedBlackBST},
- *  {@link SeparateChainingHashST}, and {@link LinearProbingHashST},
+ *  {@link SeparateChainingHashST}, and {@link LinearProbingHashST}.
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/31elementary">Section 3.1</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
+ *
+ *  @author Robert Sedgewick
+ *  @author Kevin Wayne
+ *
+ *  @param <Key> the type of keys in this symbol table
+ *  @param <Value> the type of values in this symbol table
  */
 public class BinarySearchST<Key extends Comparable<Key>, Value> {
     private static final int INIT_CAPACITY = 2;
@@ -80,9 +93,15 @@ public class BinarySearchST<Key extends Comparable<Key>, Value> {
 
     /**
      * Initializes an empty symbol table with the specified initial capacity.
-     * @param capacity the maximum capacity
+     * @param capacity the initial capacity
+     * @throws IllegalArgumentException if {@code capacity} is negative
      */
     public BinarySearchST(int capacity) {
+        if (capacity < 0) {
+            throw new IllegalArgumentException("initial capacity must be nonnegative");
+        }
+        capacity = Math.max(1, capacity);
+
         keys = (Key[]) new Comparable[capacity];
         vals = (Value[]) new Object[capacity];
     }
@@ -294,12 +313,12 @@ public class BinarySearchST<Key extends Comparable<Key>, Value> {
     }
 
     /**
-     * Return the kth smallest key in this symbol table.
+     * Returns the key of rank {@code k} in this symbol table.
+     * Exactly {@code k} keys are smaller than the returned key.
      *
-     * @param  k the order statistic
-     * @return the {@code k}th smallest key in this symbol table
-     * @throws IllegalArgumentException unless {@code k} is between 0 and
-     *        <em>n</em>–1
+     * @param  k the zero-based rank
+     * @return the key of rank {@code k}
+     * @throws IllegalArgumentException unless {@code 0 <= k < size()}
      */
     public Key select(int k) {
         if (k < 0 || k >= size()) {
@@ -366,6 +385,7 @@ public class BinarySearchST<Key extends Comparable<Key>, Value> {
      * @return all keys in this symbol table
      */
     public Iterable<Key> keys() {
+        if (isEmpty()) return new Queue<Key>();
         return keys(min(), max());
     }
 
@@ -385,10 +405,13 @@ public class BinarySearchST<Key extends Comparable<Key>, Value> {
         if (hi == null) throw new IllegalArgumentException("second argument to keys() is null");
 
         Queue<Key> queue = new Queue<Key>();
-        if (lo.compareTo(hi) > 0) return queue;
-        for (int i = rank(lo); i < rank(hi); i++)
+
+        int first = rank(lo);
+        int end = rank(hi);
+        if (contains(hi)) end++;
+        for (int i = first; i < end; i++)
             queue.enqueue(keys[i]);
-        if (contains(hi)) queue.enqueue(keys[rank(hi)]);
+
         return queue;
     }
 
@@ -398,25 +421,38 @@ public class BinarySearchST<Key extends Comparable<Key>, Value> {
     ***************************************************************************/
 
     private boolean check() {
+        if (keys.length != vals.length) return false;
+        if (n < 0 || n > keys.length) return false;
+
+        // the first n slots contain key-value pairs
+        for (int i = 0; i < n; i++) {
+            if (keys[i] == null || vals[i] == null) return false;
+        }
+
+        // the remaining slots are empty
+        for (int i = n; i < keys.length; i++) {
+            if (keys[i] != null || vals[i] != null) return false;
+        }
+
+        // keys are sorted and rank() is consistent with select()
         return isSorted() && rankCheck();
     }
 
     // are the items in the array in ascending order?
     private boolean isSorted() {
         for (int i = 1; i < size(); i++)
-            if (keys[i].compareTo(keys[i-1]) < 0) return false;
+            if (keys[i].compareTo(keys[i-1]) <= 0) return false;
         return true;
     }
 
-    // check that rank(select(i)) = i
+    // check that rank() and select() agree with the sorted array
     private boolean rankCheck() {
-        for (int i = 0; i < size(); i++)
-            if (i != rank(select(i))) return false;
-        for (int i = 0; i < size(); i++)
-            if (keys[i].compareTo(select(rank(keys[i]))) != 0) return false;
+        for (int i = 0; i < n; i++) {
+            if (rank(keys[i]) != i) return false;
+            if (keys[i].compareTo(select(i)) != 0) return false;
+        }
         return true;
     }
-
 
     /**
      * Unit tests the {@code BinarySearchST} data type.

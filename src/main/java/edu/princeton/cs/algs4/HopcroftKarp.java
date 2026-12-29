@@ -17,17 +17,17 @@ import java.util.Iterator;
  *  The {@code HopcroftKarp} class represents a data type for computing a
  *  <em>maximum (cardinality) matching</em> and a
  *  <em>minimum (cardinality) vertex cover</em> in a bipartite graph.
- *  A <em>bipartite graph</em> in a graph whose vertices can be partitioned
- *  into two disjoint sets such that every edge has one endpoint in either set.
+ *  A <em>bipartite graph</em> is a graph whose vertices can be partitioned
+ *  into two disjoint sets such that every edge has one endpoint in each set.
  *  A <em>matching</em> in a graph is a subset of its edges with no common
  *  vertices. A <em>maximum matching</em> is a matching with the maximum number
  *  of edges.
  *  A <em>perfect matching</em> is a matching which matches all vertices in the graph.
  *  A <em>vertex cover</em> in a graph is a subset of its vertices such that
- *  every edge is incident to at least one vertex. A <em>minimum vertex cover</em>
- *  is a vertex cover with the minimum number of vertices.
- *  By Konig's theorem, in any bipartite
- *  graph, the maximum number of edges in matching equals the minimum number
+ *  every edge has at least one endpoint in the subset.
+ *  A <em>minimum vertex cover</em> is a vertex cover with the minimum number
+ *  of vertices. By Konig's theorem, in any bipartite
+ *  graph, the maximum number of edges in a matching equals the minimum number
  *  of vertices in a vertex cover.
  *  The maximum matching problem in <em>nonbipartite</em> graphs is
  *  also important, but all known algorithms for this more general problem
@@ -41,9 +41,11 @@ import java.util.Iterator;
  *  proportional to <em>V</em>.
  *  <p>
  *  See also {@link BipartiteMatching}, which solves the problem in
- *  O(<em>E V</em>) time using the <em>alternating path algorithm</em>
+ *  O((<em>E</em> + <em>V</em>) <em>V</em>) time using the
+ *  <em>alternating path algorithm</em>
  *  and <a href = "https://algs4.cs.princeton.edu/65reductions/BipartiteMatchingToMaxflow.java.html">BipartiteMatchingToMaxflow</a>,
- *  which solves the problem in O(<em>E V</em>) time via a reduction
+ *  which solves the problem in
+ *  O((<em>E</em> + <em>V</em>) <em>V</em>) time via a reduction
  *  to the maxflow problem.
  *  <p>
  *  For additional documentation, see
@@ -167,9 +169,9 @@ public class HopcroftKarp {
 
     /*
      * is there an augmenting path?
-     *   - if so, upon termination adj[] contains the level graph;
-     *   - if not, upon termination marked[] specifies those vertices reachable via an alternating
-     *     path from one side of the bipartition
+     *   - if so, distTo[] gives the BFS levels used to find shortest augmenting paths
+     *   - if not, marked[] identifies the vertices reachable by alternating paths
+     *     from unmatched vertices on one side of the bipartition
      *
      * an alternating path is a path whose edges belong alternately to the matching and not
      * to the matching
@@ -302,8 +304,10 @@ public class HopcroftKarp {
 
         // check that mate(v) = w iff mate(w) = v
         for (int v = 0; v < V; v++) {
-            if (mate(v) == -1) continue;
-            if (mate(mate(v)) != v) return false;
+            int w = mate(v);
+            if (w == UNMATCHED) continue;
+            if (w < 0 || w >= V) return false;
+            if (mate(w) != v) return false;
         }
 
         // check that size() is consistent with mate()
@@ -349,12 +353,14 @@ public class HopcroftKarp {
         return true;
     }
 
-    /**
+   /**
      * Unit tests the {@code HopcroftKarp} data type.
-     * Takes three command-line arguments {@code V1}, {@code V2}, and {@code E};
-     * creates a random bipartite graph with {@code V1} + {@code V2} vertices
-     * and {@code E} edges; computes a maximum matching and minimum vertex cover;
-     * and prints the results.
+     * Takes three command-line integers {@code V1}, {@code V2}, and {@code E}
+     * and creates a random bipartite graph with {@code V1 + V2} vertices
+     * and {@code E} edges. Prints the sizes of a maximum matching and
+     * a minimum vertex cover and whether the graph has a perfect matching.
+     * If {@code V1 + V2 < 1000}, also prints the graph, the edges in the
+     * matching, and the vertices in the cover.
      *
      * @param args the command-line arguments
      */

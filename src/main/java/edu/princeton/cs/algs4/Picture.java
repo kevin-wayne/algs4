@@ -7,15 +7,22 @@
 
 package edu.princeton.cs.algs4;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FileDialog;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.Toolkit;
+
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+
 
 import java.awt.image.BufferedImage;
 
@@ -36,6 +43,7 @@ import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
+
 
 
 /**
@@ -88,6 +96,12 @@ import javax.swing.KeyStroke;
  *   }
  *  </pre>
  *  <p>
+ *  If you are using {@code algs4.jar}, include the following
+ *  import statement at the beginning of your program:
+ *  <pre>
+ *  import edu.princeton.cs.algs4.Picture;
+ *  </pre>
+ *  <p>
  *  If you compile and execute the program, you should see a picture of a mandrill
  *  (a colorful monkey native to west-central Africa) in a window.
  *
@@ -111,11 +125,11 @@ import javax.swing.KeyStroke;
  *  <li> {@link #Picture(int width, int height)}
  *  </ul>
  *  <p>
- *  The first constructor read an image in a supported file format
+ *  The first constructor reads an image in a supported file format
  *  (typically JPEG, PNG, GIF, TIFF, and BMP)
  *  and initializes the picture to that image.
  *  The second constructor creates a <em>width</em>-by-<em>height</em> picture,
- *  with each pixel black.
+ *  with each pixel initially fully transparent (A, R, G, B) = (0, 0, 0, 0).
  *
  *  <p>
  *  <b>Getting and setting the colors of the individual pixels.</b>
@@ -160,13 +174,16 @@ import javax.swing.KeyStroke;
  *  <p><b>Transparency.</b>
  *  Both the {@link Color} and {@code Picture} classes support
  *  transparency, using the <em>alpha channel</em>.
- *  The alpha value defines the transparency of a color, with 0 corresponding to
- *  completely transparent and 255 to completely opaque. If transparency is not
- *  explicitly used, the alpha values is 255.
+ *  An alpha value of 0 means fully transparent and 255 means fully opaque.
+ *  Each pixel in a new blank picture has an alpha value of 0.
+ *  A color created with {@code new Color(r, g, b)} has an alpha value of 255.
+ *  When you call {@link #setARGB(int, int, int)}, the high-order 8 bits
+ *  of the color specify the alpha value. For example, {@code 0xFFFF0000}
+ *  is opaque red and {@code 0x00FF0000} is transparent red.
  *
  *  <p><b>32-bit color.</b>
  *  Sometimes it is more convenient (or efficient) to manipulate the
- *  color of a pixel as a single 32-bit integers instead of four 8-bit components.
+ *  color of a pixel as a single 32-bit integer instead of four 8-bit components.
  *  The following methods support this:
  *  <ul>
  *  <li> {@link #getARGB(int col, int row)}
@@ -213,17 +230,27 @@ import javax.swing.KeyStroke;
  *  by using the menu option <em>File → Save</em> from the picture window.
  *
  *  <p><b>File formats.</b>
- *  The {@code Picture} class supports reading and writing images to any of the
- *  file formats supported by {@link javax.imageio} (typically JPEG, PNG,
- *  GIF, TIFF, and BMP).
- *  The file extensions corresponding to JPEG, PNG, GIF, TIFF, and BMP,
- *  are {@code .jpg}, {@code .png}, {@code .gif}, {@code .tif},
- *  and {@code .bmp}, respectively.
- *  The file formats JPEG and BMP do not support transparency.
+ *  JPEG ({@code .jpg} or {@code .jpeg}), PNG ({@code .png}), and GIF
+ *  ({@code .gif}) are commonly used image formats.
+ *  You can read and write images in these three formats as well as
+ *  BMP ({@code .bmp}) and TIFF ({@code .tif} or {@code .tiff}).
+ *  Java determines the format from the image data when reading a picture
+ *  and from the filename extension when saving it.
+ *  JPEG and BMP do not support transparency.
  *
  *  <p><b>Memory usage.</b>
  *  A <em>W</em>-by-<em>H</em> picture uses ~ 4 <em>W H</em> bytes of memory,
  *  since the color of each pixel is encoded as a 32-bit <code>int</code>.
+ *
+ *  <p><b>Known limitations.</b>
+ *  On some versions of Java, {@code ImageIO.read()} incorrectly
+ *  decodes interlaced GIF images with 2, 3, or 4 rows.
+ *  Use PNG to avoid this problem.
+ *  <p>
+ *  On some versions of Java, reading a grayscale PNG image
+ *  with an alpha channel can yield different grayscale values
+ *  than reading the same image without an alpha channel,
+ *  even when every pixel is fully opaque.
  *
  *  <p><b>Additional documentation.</b>
  *  For additional documentation, see
@@ -235,17 +262,20 @@ import javax.swing.KeyStroke;
  *  @author Kevin Wayne
  */
 public final class Picture implements ActionListener {
-    private BufferedImage image;               // the rasterized image
-    private JFrame jframe;                     // on-screen view
-    private String title;                      // window title (typically the name of the file)
-    private boolean isOriginUpperLeft = true;  // location of origin
-    private boolean isVisible = false;         // is the frame visible?
-    private boolean isDisposed = false;        // has the window been disposed?
-    private final int width, height;           // width and height
+    private final static boolean HAS_ALPHA = true;
+
+    private BufferedImage image;                  // the rasterized image
+    private JFrame jframe;                        // on-screen view
+    private String title;                         // window title (typically the name of the file)
+    private boolean isOriginUpperLeft = true;     // location of origin
+    private volatile boolean isVisible = false;   // is the frame visible?
+    private volatile boolean isDisposed = false;  // has the window been disposed?
+    private final int width, height;              // width and height
 
    /**
      * Creates a {@code width}-by-{@code height} picture, with {@code width} columns
-     * and {@code height} rows, where each pixel is black.
+     * and {@code height} rows.
+     * Each pixel is initially fully transparent (A, R, G, B) = (0, 0, 0, 0).
      *
      * @param width the width of the picture
      * @param height the height of the picture
@@ -281,14 +311,13 @@ public final class Picture implements ActionListener {
     }
 
    /**
-     * Creates a picture by reading a JPEG, PNG, GIF , BMP, or TIFF image
-     * from a file or URL.
-     * The filetype extension must be {@code .jpg}, {@code .png}, {@code .gif},
-     * {@code .bmp}, or {@code .tif}.
+     * Creates a picture by reading an image from a local file,
+     * a classpath resource, or a URL.
+     * The image data determines the format. No filename extension is required.
      *
-     * @param  filename the name of the file or URL
+     * @param  filename the filename, resource name, or URL
      * @throws IllegalArgumentException if {@code filename} is {@code null}
-     * @throws IllegalArgumentException if cannot read image from file or URL
+     *         or the image cannot be read
      */
     public Picture(String filename) {
         if (filename == null) throw new IllegalArgumentException("constructor argument is null");
@@ -333,8 +362,10 @@ public final class Picture implements ActionListener {
             // convert to ARGB if necessary
             if (image.getType() != BufferedImage.TYPE_INT_ARGB) {
                 BufferedImage imageARGB = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-                // the next line causes JVM app icon to previous display in Dock on OS X
-                imageARGB.createGraphics().drawImage(image, 0, 0, null);
+                Graphics2D g = imageARGB.createGraphics();
+                g.setComposite(AlphaComposite.Src);
+                g.drawImage(image, 0, 0, null);
+                g.dispose();
                 image = imageARGB;
             }
         }
@@ -344,28 +375,33 @@ public final class Picture implements ActionListener {
     }
 
    /**
-     * Creates a picture by reading the image from a JPEG, PNG, GIF, BMP, or TIFF file.
-     * The filetype extension must be {@code .jpg}, {@code .png}, {@code .gif},
-     * {@code .bmp}, or {@code .tif}.
+     * Creates a picture by reading an image from the specified file.
+     * The image data determines the format. No filename extension is required.
      *
-     * @param file the file
-     * @throws IllegalArgumentException if cannot read image
+     * @param  file the file
      * @throws IllegalArgumentException if {@code file} is {@code null}
+     *         or the image cannot be read
      */
     public Picture(File file) {
         if (file == null) throw new IllegalArgumentException("constructor argument is null");
 
         try {
             image = ImageIO.read(file);
+            if (image == null) {
+                throw new IllegalArgumentException("could not read image: '" + file + "'");
+            }
 
             width  = image.getWidth(null);
             height = image.getHeight(null);
             title = file.getName();
 
             // convert to ARGB
-            if (image.getType() != BufferedImage.TYPE_INT_RGB) {
+            if (image.getType() != BufferedImage.TYPE_INT_ARGB) {
                 BufferedImage imageARGB = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-                imageARGB.createGraphics().drawImage(image, 0, 0, null);
+                Graphics2D g = imageARGB.createGraphics();
+                g.setComposite(AlphaComposite.Src);
+                g.drawImage(image, 0, 0, null);
+                g.dispose();
                 image = imageARGB;
             }
         }
@@ -374,8 +410,75 @@ public final class Picture implements ActionListener {
         }
     }
 
+
+    // ----------------------------
+    // View panel + aspect-ratio lock
+    // ----------------------------
+
+    private JPanel createViewPanel() {
+        return new JPanel() {
+
+            @Override
+            public Dimension getPreferredSize() {
+                // Start at image size, but clamp to ~90% of screen.
+                Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
+                int maxW = (int) (0.90 * screen.width);
+                int maxH = (int) (0.90 * screen.height);
+
+                double aspect = (double) width / (double) height;
+
+                int prefW = Math.min(width, maxW);
+                int prefH = (int) Math.round(prefW / aspect);
+                if (prefH > maxH) {
+                    prefH = Math.min(height, maxH);
+                   prefW = (int) Math.round(prefH * aspect);
+                }
+                return new Dimension(Math.max(1, prefW), Math.max(1, prefH));
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+
+                Graphics2D g2 = (Graphics2D) g.create();
+                // g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                //                    RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                                    RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g2.setRenderingHint(RenderingHints.KEY_RENDERING,
+                                    RenderingHints.VALUE_RENDER_QUALITY);
+
+                int availW = getWidth();
+                int availH = getHeight();
+
+                // Uniform scale to fit, preserving aspect ratio.
+                double sx = (double) availW / width;
+                double sy = (double) availH / height;
+                double scale = Math.min(sx, sy);
+
+                int drawW = Math.max(1, (int) Math.round(width  * scale));
+                int drawH = Math.max(1, (int) Math.round(height * scale));
+
+                int x = (availW - drawW) / 2;
+                int y = (availH - drawH) / 2;
+
+                // Optional: make letterbox bars black
+                // (not using for transparent images)
+                // g2.setColor(Color.BLACK);
+                // g2.fillRect(0, 0, availW, availH);
+
+                g2.drawImage(image, x, y, drawW, drawH, null);
+                g2.dispose();
+            }
+        };
+    }
+
+
+
+
     // create the GUI for viewing the image if needed
-    @SuppressWarnings("deprecation")
+    // getMenuShortcutKeyMask() deprecated in Java 10 but its replacement
+    // getMenuShortcutKeyMaskEx() is not available in Java 8
     private JFrame createGUI() {
         JFrame frame = new JFrame();
         JMenuBar menuBar = new JMenuBar();
@@ -383,40 +486,48 @@ public final class Picture implements ActionListener {
         menuBar.add(menu);
         JMenuItem menuItem1 = new JMenuItem(" Save...   ");
         menuItem1.addActionListener(this);
-  	// Java 11:  use getMenuShortcutKeyMaskEx()
+        // Java 11:  use getMenuShortcutKeyMaskEx()
         // Java 8:   use getMenuShortcutKeyMask()
         menuItem1.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S,
                                  Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
         menu.add(menuItem1);
         frame.setJMenuBar(menuBar);
 
-        frame.setContentPane(getJLabel());
-        // f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setContentPane(createViewPanel());
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         frame.setTitle(title);
-        frame.setResizable(false);
+
+        // window is resizable (preserving aspect ratio)
+        frame.setResizable(true);
+
         frame.pack();
 
         frame.addWindowListener(new WindowAdapter() {
-            public void windowClosing(WindowEvent event){
-                isVisible = false;
+            @Override
+            public void windowClosing(WindowEvent e) {
+                // Prevent an animation from reopening the window as it closes.
                 isDisposed = true;
-                super.windowClosing(event);
+                isVisible = false;
+            }
+
+            @Override
+            public void windowClosed(WindowEvent e) {
+                isDisposed = true;
+                isVisible = false;
+                jframe = null;
             }
         });
+
         return frame;
     }
 
-   /**
-     * Returns a {@link JLabel} containing this picture, for embedding in a {@link JPanel},
-     * {@link JFrame} or other GUI widget.
+    /**
+     * Returns a label that displays this picture at its original size.
      *
-     * @return the {@code JLabel}
+     * @return a label for displaying this picture in another GUI
      */
     public JLabel getJLabel() {
-        if (image == null) return null;         // no image available
-        ImageIcon icon = new ImageIcon(image);
-        return new JLabel(icon);
+        return new JLabel(new ImageIcon(image));
     }
 
    /**
@@ -433,39 +544,75 @@ public final class Picture implements ActionListener {
         isOriginUpperLeft = false;
     }
 
-   /**
+    /**
      * Displays the picture in a window on the screen.
-     */
-
-    // getMenuShortcutKeyMask() deprecated in Java 10 but its replacement
-    // getMenuShortcutKeyMaskEx() is not available in Java 8
-    @SuppressWarnings("deprecation")
-   /**
-     * Displays the picture in a window on the screen.
+     * If the window is hidden, this method makes it visible again.
+     * If the window has been closed, this method has no effect.
      */
     public void show() {
-        if (jframe == null && !isDisposed) {
-            jframe = createGUI();
+        if (!isVisible) {
+            if (isWindowDisposed()) return;
+            if (jframe == null) jframe = createGUI();
             isVisible = true;
             jframe.setVisible(true);
-            jframe.repaint();
         }
 
-        if (jframe != null && !isDisposed) {
-            isVisible = true;
-            jframe.setVisible(true);
-            jframe.repaint();
+        // The window may close while the animation is running.
+        JFrame frame = jframe;
+        if (frame != null) frame.repaint();
+    }
+
+    /**
+     * Temporarily hides the window containing the picture.
+     * Call {@link #show()} to display it again.
+     * A hidden window can keep the program running. Call {@link #close()}
+     * when you are finished with the window.
+     */
+    public void hide() {
+        JFrame frame = jframe;
+        if (frame != null) {
+            isVisible = false;
+            frame.setVisible(false);
         }
     }
 
-   /**
-     * Hides the window containing the picture.
+    /**
+     * Closes the window containing the picture, even if it is hidden.
+     * If no window has been created, this method has no effect.
+     * Once the window is closed, subsequent calls to {@link #show()}
+     * have no effect. The picture can still be modified and saved.
      */
-    public void hide() {
-        if (jframe != null) {
+    public void close() {
+        JFrame frame = jframe;
+        if (frame != null) {
+            isDisposed = true;
             isVisible = false;
-            jframe.setVisible(false);
+            frame.dispose();
         }
+    }
+
+    /**
+     * Pauses for t milliseconds. This method is intended to support computer animation.
+     * If interrupted, this method returns early and restores the
+     * current thread's interrupt status.
+     *
+     * @param t number of milliseconds
+     * @throws IllegalArgumentException if {@code t} is negative
+     */
+    public void pause(int t) {
+        if (t < 0) throw new IllegalArgumentException("argument must be non-negative");
+        try {
+            Thread.sleep(t);
+        }
+        catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    // Has the window been disposed? (package private since used by StdPicture)
+    boolean isWindowDisposed() {
+        JFrame frame = jframe;
+        return isDisposed || (frame != null && !frame.isDisplayable());
     }
 
    /**
@@ -516,7 +663,7 @@ public final class Picture implements ActionListener {
         validateColumnIndex(col);
         validateRowIndex(row);
         int argb = getARGB(col, row);
-        return new Color(argb, true);
+        return new Color(argb, HAS_ALPHA);
     }
 
    /**
@@ -592,20 +739,20 @@ public final class Picture implements ActionListener {
    /**
      * Returns a string representation of this picture.
      * The result is a <code>width</code>-by-<code>height</code> matrix of pixels,
-     * where the color of a pixel is represented using 6 hex digits to encode
-     * the red, green, and blue components.
+     * where the color of a pixel is represented using 8 hex digits to encode
+     * the red, green, and blue components, along with alpha channel.
      *
      * @return a string representation of this picture
      */
     public String toString() {
         StringBuilder sb = new StringBuilder();
-        sb.append(width +"-by-" + height + " picture (RGB values given in hex)\n");
+        sb.append(width +"-by-" + height + " picture (ARGB values given in hex)\n");
         for (int row = 0; row < height; row++) {
             for (int col = 0; col < width; col++) {
-                int rgb;
-                if (isOriginUpperLeft) rgb = image.getRGB(col, row);
-                else                   rgb = image.getRGB(col, height - row - 1);
-                sb.append(String.format("#%06X ", rgb & 0xFFFFFF));
+                int argb;
+                if (isOriginUpperLeft) argb = image.getRGB(col, row);
+                else                   argb = image.getRGB(col, height - row - 1);
+                sb.append(String.format("#%08X ", argb & 0xFFFFFFFF));
             }
             sb.append("\n");
         }
@@ -630,10 +777,18 @@ public final class Picture implements ActionListener {
     public void setTitle(String title) {
         if (title == null) throw new IllegalArgumentException("title is null");
         this.title = title;
+        JFrame frame = jframe;
+        if (frame != null) frame.setTitle(title);
+    }
+
+    // Returns the current window title (used only by StdPicture).
+    String getTitle() {
+        return title;
     }
 
     // does this picture use transparency (i.e., alpha < 255 for some pixel)?
-    private boolean hasAlpha() {
+    // (method not currently in used)
+    private boolean usesAlpha() {
         for (int col = 0; col < width; col++) {
             for (int row = 0; row < height; row++) {
                 int argb = image.getRGB(col, row);
@@ -645,18 +800,24 @@ public final class Picture implements ActionListener {
     }
 
    /**
-     * Saves the picture to a file in a supported file format
-     * (typically JPEG, PNG, GIF, TIFF, and BMP).
-     * The filetype extension must be {@code .jpg}, {@code .png}, {@code .gif},
-     * {@code .bmp}, or {@code .tif}.
-     * If the file format does not support transparency (such as JPEG
-     * or BMP), it will be converted to be opaque (with purely
-     * transparent pixels converted to black).
+     * Saves the picture in the format specified by the filename extension.
+     * For example, use {@code picture.jpg} for JPEG, {@code picture.png}
+     * for PNG, or {@code picture.gif} for GIF.
+     * <p>
+     * When saving to a format that does not support transparency (such as
+     * JPEG or BMP), the image is drawn on a white background.
+     * GIF supports only fully transparent and fully opaque pixels.
+     * When saving as GIF, partially transparent pixels may become
+     * fully transparent. Use PNG to preserve partial transparency.
+     * <p>
+     * After a successful save, the window title is set to the name of the file,
+     * excluding the directory path.
      *
      * @param filename the name of the file
      * @throws IllegalArgumentException if {@code filename} is {@code null}
      * @throws IllegalArgumentException if {@code filename} is the empty string
      * @throws IllegalArgumentException if {@code filename} has invalid filetype extension
+     * @throws IllegalArgumentException if {@code filename} denotes a directory
      * @throws IllegalArgumentException if cannot write the file {@code filename}
      */
     public void save(String filename) {
@@ -667,42 +828,56 @@ public final class Picture implements ActionListener {
     }
 
    /**
-     * Saves the picture to a file in a supported file format
-     * (typically JPEG, PNG, GIF, TIFF, and BMP).
-     * The filetype extension must be {@code .jpg}, {@code .png}, {@code .gif},
-     * {@code .bmp}, or {@code .tif}.
-     * If the file format does not support transparency (such as JPEG
-     * or BMP), it will be converted to be opaque (with purely
-     * transparent pixels converted to black).
+     * Saves the picture in the format specified by the filename extension.
+     * For example, use {@code picture.jpg} for JPEG, {@code picture.png}
+     * for PNG, or {@code picture.gif} for GIF.
+     * <p>
+     * When saving to a format that does not support transparency (such as
+     * JPEG or BMP), the image is drawn on a white background.
+     * GIF supports only fully transparent and fully opaque pixels.
+     * When saving as GIF, partially transparent pixels may become
+     * fully transparent. Use PNG to preserve partial transparency.
+     * <p>
+     * After a successful save, the window title is set to the name of the file,
+     * excluding the directory path.
      *
      * @param  file the file
      * @throws IllegalArgumentException if {@code file} is {@code null}
+     * @throws IllegalArgumentException if the file extension is invalid
+     *         or the file cannot be written
+     * @throws IllegalArgumentException if {@code file} is a directory
      */
     public void save(File file) {
         if (file == null) throw new IllegalArgumentException("argument to save() is null");
-        title = file.getName();
+        if (file.isDirectory()) throw new IllegalArgumentException("file is a directory: " + file);
+        String filename = file.getName();
 
-        String suffix = title.substring(title.lastIndexOf('.') + 1);
-        if (!title.contains(".") || suffix.length() == 0) {
-            throw new IllegalArgumentException("The filename '" + title + "' has no filetype extension, such as .jpg or .png");
+        String suffix = filename.substring(filename.lastIndexOf('.') + 1);
+        if (!filename.contains(".") || suffix.length() == 0) {
+            throw new IllegalArgumentException("The filename '" + filename + "' has no filetype extension, such as .jpg or .png");
         }
 
         try {
             // for formats that support transparency (e.g., PNG and GIF)
-            if (ImageIO.write(image, suffix, file)) return;
+            if (!ImageIO.write(image, suffix, file)) {
 
-            // for formats that don't support transparency (e.g., JPG and BMP)
-            // create BufferedImage in RGB format and use white background
-            BufferedImage imageRGB = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-            imageRGB.createGraphics().drawImage(image, 0, 0, Color.WHITE, null);
-            if (ImageIO.write(imageRGB, suffix, file)) return;
+                // for formats that don't support transparency (e.g., JPG and BMP)
+                // create BufferedImage in RGB format and use white background
+                BufferedImage imageRGB = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+                Graphics2D g = imageRGB.createGraphics();
+                g.drawImage(image, 0, 0, Color.WHITE, null);
+                g.dispose();
 
-            // failed to save the file; probably wrong format
-            throw new IllegalArgumentException("The filetype '" + suffix + "' is not supported");
+                if (!ImageIO.write(imageRGB, suffix, file)) {
+                    // failed to save the file; probably wrong format
+                    throw new IllegalArgumentException("The filetype '" + suffix + "' is not supported");
+                }
+            }
         }
         catch (IOException e) {
-            throw new IllegalArgumentException("could not write file '" + title + "'", e);
+            throw new IllegalArgumentException("could not write file '" + filename + "'", e);
         }
+        setTitle(filename);
     }
 
    /**
@@ -710,8 +885,7 @@ public final class Picture implements ActionListener {
      */
     @Override
     public void actionPerformed(ActionEvent event) {
-        FileDialog chooser = new FileDialog(jframe,
-                             "The filetype extension must be either .jpg or .png", FileDialog.SAVE);
+        FileDialog chooser = new FileDialog(jframe, "Use a .png or .jpg extension", FileDialog.SAVE);
         chooser.setVisible(true);
         String selectedDirectory = chooser.getDirectory();
         String selectedFilename = chooser.getFile();

@@ -13,7 +13,7 @@ package edu.princeton.cs.algs4;
 /**
  *  The {@code AssignmentProblem} class represents a data type for computing
  *  an optimal solution to an <em>n</em>-by-<em>n</em> <em>assignment problem</em>.
- *  The assignment problem is to find a minimum weight matching in an
+ *  The assignment problem is to find a minimum-weight perfect matching in an
  *  edge-weighted complete bipartite graph.
  *  <p>
  *  The data type supplies methods for determining the optimal solution
@@ -24,10 +24,10 @@ package edu.princeton.cs.algs4;
  *  O(<em>n</em>^3 log <em>n</em>) to solve an <em>n</em>-by-<em>n</em>
  *  instance.
  *  <p>
- *  This computes correct results if all arithmetic performed is
- *  without floating-point rounding error or arithmetic overflow.
- *  This is the case if all edge weights are integers and if none of the
- *  intermediate results exceeds 2<sup>52</sup>.
+ *  Floating-point roundoff can affect the choice of assignment.
+ *  Even with integer weights and exact arithmetic, the tolerance used
+ *  to test whether a reduced cost is zero can cause the algorithm to
+ *  return a suboptimal assignment.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/65reductions">Section 6.5</a>
@@ -42,7 +42,7 @@ public class AssignmentProblem {
 
     private int n;              // number of rows and columns
     private double[][] weight;  // the n-by-n cost matrix
-    private double minWeight;   // minimum value of any weight
+    private double minWeight;   // minimum of zero and all edge weights
     private double[] px;        // px[i] = dual variable for row i
     private double[] py;        // py[j] = dual variable for col j
     private int[] xy;           // xy[i] = j means i-j is a match
@@ -52,8 +52,10 @@ public class AssignmentProblem {
      * Determines an optimal solution to the assignment problem.
      *
      * @param  weight the <em>n</em>-by-<em>n</em> matrix of weights
-     * @throws IllegalArgumentException unless all weights are nonnegative
-     * @throws IllegalArgumentException if {@code weight} is {@code null}
+     * @throws IllegalArgumentException if any weight is NaN or infinite
+     * @throws IllegalArgumentException if {@code weight} is null, if any row
+     *         is null, or if the number of columns in any row differs from
+     *         the number of rows
      */
     public AssignmentProblem(double[][] weight) {
         if (weight == null) throw new IllegalArgumentException("constructor argument is null");
@@ -61,9 +63,13 @@ public class AssignmentProblem {
         n = weight.length;
         this.weight = new double[n][n];
         for (int i = 0; i < n; i++) {
+            if (weight[i] == null || weight[i].length != n) {
+                throw new IllegalArgumentException("weight matrix must be square");
+            }
             for (int j = 0; j < n; j++) {
-                if (Double.isNaN(weight[i][j]))
-                    throw new IllegalArgumentException("weight " + i + "-" + j  + " is NaN");
+                if (!Double.isFinite(weight[i][j])) {
+                    throw new IllegalArgumentException("weight " + i + "-" + j + " must be finite");
+                }
                 if (weight[i][j] < minWeight) minWeight = weight[i][j];
                 this.weight[i][j] = weight[i][j];
             }
@@ -167,7 +173,7 @@ public class AssignmentProblem {
      */
     public double dualCol(int j) {
         validate(j);
-        return py[j];
+        return py[j] + minWeight;
     }
 
     /**
@@ -236,33 +242,13 @@ public class AssignmentProblem {
         return true;
     }
 
-    // check that primal variables are a perfect matching
+    // check that every row is matched to a distinct column
     private boolean isPerfectMatching() {
-
-        // check that xy[] is a perfect matching
-        boolean[] perm = new boolean[n];
         for (int i = 0; i < n; i++) {
-            if (perm[xy[i]]) {
-                StdOut.println("Not a perfect matching");
-                return false;
-            }
-            perm[xy[i]] = true;
+            int j = xy[i];
+            if (j < 0 || j >= n) return false;
+            if (yx[j] != i) return false;
         }
-
-        // check that xy[] and yx[] are inverses
-        for (int j = 0; j < n; j++) {
-            if (xy[yx[j]] != j) {
-                StdOut.println("xy[] and yx[] are not inverses");
-                return false;
-            }
-        }
-        for (int i = 0; i < n; i++) {
-            if (yx[xy[i]] != i) {
-                StdOut.println("xy[] and yx[] are not inverses");
-                return false;
-            }
-        }
-
         return true;
     }
 
@@ -273,9 +259,10 @@ public class AssignmentProblem {
 
     /**
      * Unit tests the {@code AssignmentProblem} data type.
-     * Takes a command-line argument n; creates a random n-by-n matrix;
-     * solves the n-by-n assignment problem; and prints the optimal
-     * solution.
+     * Takes a command-line integer {@code n}, creates a random
+     * {@code n}-by-{@code n} matrix, and prints the minimum assignment weight.
+     * If {@code n < 20}, also prints the matrix with an asterisk
+     * next to each entry in the optimal assignment.
      *
      * @param args the command-line arguments
      */

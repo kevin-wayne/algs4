@@ -45,9 +45,10 @@ public class DigraphGenerator {
 
     /**
      * Returns a random simple digraph containing {@code V} vertices and {@code E} edges.
+     *
      * @param V the number of vertices
-     * @param E the number of vertices
-     * @return a random simple digraph on {@code V} vertices, containing a total
+     * @param E the number of edges
+     * @return a random simple digraph with {@code V} vertices, containing a total
      *     of {@code E} edges
      * @throws IllegalArgumentException if no such simple digraph exists
      */
@@ -69,19 +70,23 @@ public class DigraphGenerator {
     }
 
    /**
-     * Returns a random simple digraph on {@code V} vertices, with an
-     * edge between any two vertices with probability {@code p}. This is sometimes
-     * referred to as the Erdos-Renyi random digraph model.
-     * This implementations takes time proportional to V^2 (even if {@code p} is small).
+     * Returns a random simple digraph on {@code V} vertices.
+     * For each ordered pair of distinct vertices {@code v} and {@code w},
+     * the directed edge {@code v->w} is included independently with
+     * probability {@code p}. This is sometimes referred to as the
+     * Erdos-Renyi random digraph model.
+     * This implementation takes time proportional to <em>V</em><sup>2</sup>,
+     * even if {@code p} is small.
+     *
      * @param V the number of vertices
-     * @param p the probability of choosing an edge
-     * @return a random simple digraph on {@code V} vertices, with an edge between
-     *     any two vertices with probability {@code p}
-     * @throws IllegalArgumentException if probability is not between 0 and 1
+     * @param p the probability of including each directed edge
+     * @return a random simple digraph on {@code V} vertices
+     * @throws IllegalArgumentException unless {@code 0 <= p <= 1}
      */
     public static Digraph simple(int V, double p) {
-        if (p < 0.0 || p > 1.0)
+        if (!(p >= 0.0 && p <= 1.0)) {
             throw new IllegalArgumentException("Probability must be between 0 and 1");
+        }
         Digraph digraph = new Digraph(V);
         for (int v = 0; v < V; v++)
             for (int w = 0; w < V; w++)
@@ -92,11 +97,12 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns the complete digraph on {@code V} vertices.
+     * Returns the complete digraph with {@code V} vertices.
      * In a complete digraph, every pair of distinct vertices is connected
      * by two antiparallel edges. There are {@code V*(V-1)} edges.
+     *
      * @param V the number of vertices
-     * @return the complete digraph on {@code V} vertices
+     * @return the complete digraph with {@code V} vertices
      */
     public static Digraph complete(int V) {
         Digraph digraph = new Digraph(V);
@@ -109,9 +115,10 @@ public class DigraphGenerator {
     /**
      * Returns a random simple DAG containing {@code V} vertices and {@code E} edges.
      * Note: it is not uniformly selected at random among all such DAGs.
+     *
      * @param V the number of vertices
-     * @param E the number of vertices
-     * @return a random simple DAG on {@code V} vertices, containing a total
+     * @param E the number of edges
+     * @return a random simple DAG with {@code V} vertices, containing a total
      *     of {@code E} edges
      * @throws IllegalArgumentException if no such simple DAG exists
      */
@@ -137,11 +144,12 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns a random tournament digraph on {@code V} vertices. A tournament digraph
+     * Returns a random tournament digraph with {@code V} vertices. A tournament digraph
      * is a digraph in which, for every pair of vertices, there is one and only one
      * directed edge connecting them. A tournament is an oriented complete graph.
+     *
      * @param V the number of vertices
-     * @return a random tournament digraph on {@code V} vertices
+     * @return a random tournament digraph with {@code V} vertices
      */
     public static Digraph tournament(int V) {
         Digraph digraph = new Digraph(V);
@@ -155,14 +163,17 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns a complete rooted-in DAG on {@code V} vertices.
-     * A rooted in-tree is a DAG in which there is a single vertex
+     * Returns a complete rooted-in DAG with {@code V} vertices.
+     * A rooted in-DAG is a DAG in which there is a single vertex
      * reachable from every other vertex. A complete rooted in-DAG
      * has V*(V-1)/2 edges.
+     *
      * @param V the number of vertices
-     * @return a complete rooted-in DAG on {@code V} vertices
+     * @return a complete rooted-in DAG with {@code V} vertices
+     * @throws IllegalArgumentException if {@code V} is not positive
      */
     public static Digraph completeRootedInDAG(int V) {
+        if (V < 1) throw new IllegalArgumentException("Number of vertices must be positive");
         Digraph digraph = new Digraph(V);
         int[] vertices = new int[V];
         for (int i = 0; i < V; i++)
@@ -176,15 +187,19 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns a random rooted-in DAG on {@code V} vertices and {@code E} edges.
-     * A rooted in-tree is a DAG in which there is a single vertex
+     * Returns a random rooted-in DAG with {@code V} vertices and {@code E} edges.
+     * A rooted in-DAG is a DAG in which there is a single vertex
      * reachable from every other vertex.
      * The DAG returned is not chosen uniformly at random among all such DAGs.
+     *
      * @param V the number of vertices
      * @param E the number of edges
-     * @return a random rooted-in DAG on {@code V} vertices and {@code E} edges
+     * @return a random rooted-in DAG with {@code V} vertices and {@code E} edges
+     * @throws IllegalArgumentException if {@code V} is not positive
+     * @throws IllegalArgumentException unless {@code V-1 <= E <= V*(V-1)/2}
      */
     public static Digraph rootedInDAG(int V, int E) {
+        if (V < 1) throw new IllegalArgumentException("Number of vertices must be positive");
         if (E > (long) V*(V-1) / 2) throw new IllegalArgumentException("Too many edges");
         if (E < V-1)                throw new IllegalArgumentException("Too few edges");
         Digraph digraph = new Digraph(V);
@@ -199,11 +214,11 @@ public class DigraphGenerator {
         // one edge pointing from each vertex, other than the root = vertices[V-1]
         for (int v = 0; v < V-1; v++) {
             int w = StdRandom.uniformInt(v+1, V);
-            Edge e = new Edge(v, w);
-            set.add(e);
+            if (E > V - 1) set.add(new Edge(v, w));
             digraph.addEdge(vertices[v], vertices[w]);
         }
 
+        // extra edges beyond V-1
         while (digraph.E() < E) {
             int v = StdRandom.uniformInt(V);
             int w = StdRandom.uniformInt(V);
@@ -217,13 +232,16 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns a complete rooted-out DAG on {@code V} vertices.
-     * A rooted out-tree is a DAG in which every vertex is reachable
-     * from a single vertex. A complete rooted in-DAG has V*(V-1)/2 edges.
+     * Returns a complete rooted-out DAG with {@code V} vertices.
+     * A rooted-out DAG is a DAG in which every vertex is reachable
+     * from a single vertex. A complete rooted-out DAG has V*(V-1)/2 edges.
+     *
      * @param V the number of vertices
-     * @return a complete rooted-out DAG on {@code V} vertices
+     * @return a complete rooted-out DAG with {@code V} vertices
+     * @throws IllegalArgumentException if {@code V} is not positive
      */
     public static Digraph completeRootedOutDAG(int V) {
+        if (V < 1) throw new IllegalArgumentException("Number of vertices must be positive");
         Digraph digraph = new Digraph(V);
         int[] vertices = new int[V];
         for (int i = 0; i < V; i++)
@@ -237,34 +255,38 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns a random rooted-out DAG on {@code V} vertices and {@code E} edges.
-     * A rooted out-tree is a DAG in which every vertex is reachable from a
+     * Returns a random rooted-out DAG with {@code V} vertices and {@code E} edges.
+     * A rooted-out DAG is a DAG in which every vertex is reachable from a
      * single vertex.
      * The DAG returned is not chosen uniformly at random among all such DAGs.
+     *
      * @param V the number of vertices
      * @param E the number of edges
-     * @return a random rooted-out DAG on {@code V} vertices and {@code E} edges
+     * @return a random rooted-out DAG with {@code V} vertices and {@code E} edges
+     * @throws IllegalArgumentException if {@code V} is not positive
+     * @throws IllegalArgumentException unless {@code V-1 <= E <= V*(V-1)/2}
      */
     public static Digraph rootedOutDAG(int V, int E) {
+        if (V < 1) throw new IllegalArgumentException("Number of vertices must be positive");
         if (E > (long) V*(V-1) / 2) throw new IllegalArgumentException("Too many edges");
         if (E < V-1)                throw new IllegalArgumentException("Too few edges");
         Digraph digraph = new Digraph(V);
         SET<Edge> set = new SET<Edge>();
 
-        // fix a topological order
+        // fix a reverse topological order
         int[] vertices = new int[V];
         for (int i = 0; i < V; i++)
             vertices[i] = i;
         StdRandom.shuffle(vertices);
 
-        // one edge pointing from each vertex, other than the root = vertices[V-1]
+        // one edge pointing to each vertex, other than the root = vertices[V-1]
         for (int v = 0; v < V-1; v++) {
             int w = StdRandom.uniformInt(v+1, V);
-            Edge e = new Edge(w, v);
-            set.add(e);
+            if (E > V - 1) set.add(new Edge(w, v));
             digraph.addEdge(vertices[w], vertices[v]);
         }
 
+        // extra edges beyond V-1
         while (digraph.E() < E) {
             int v = StdRandom.uniformInt(V);
             int w = StdRandom.uniformInt(V);
@@ -278,33 +300,38 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns a random rooted-in tree on {@code V} vertices.
+     * Returns a random rooted-in tree with {@code V} vertices.
      * A rooted in-tree is an oriented tree in which there is a single vertex
      * reachable from every other vertex.
      * The tree returned is not chosen uniformly at random among all such trees.
+     *
      * @param V the number of vertices
-     * @return a random rooted-in tree on {@code V} vertices
+     * @return a random rooted-in tree with {@code V} vertices
+     * @throws IllegalArgumentException if {@code V} is not positive
      */
     public static Digraph rootedInTree(int V) {
         return rootedInDAG(V, V-1);
     }
 
     /**
-     * Returns a random rooted-out tree on {@code V} vertices. A rooted out-tree
+     * Returns a random rooted-out tree with {@code V} vertices. A rooted-out tree
      * is an oriented tree in which each vertex is reachable from a single vertex.
      * It is also known as a <em>arborescence</em> or <em>branching</em>.
      * The tree returned is not chosen uniformly at random among all such trees.
+     *
      * @param V the number of vertices
-     * @return a random rooted-out tree on {@code V} vertices
+     * @return a random rooted-out tree with {@code V} vertices
+     * @throws IllegalArgumentException if {@code V} is not positive
      */
     public static Digraph rootedOutTree(int V) {
         return rootedOutDAG(V, V-1);
     }
 
     /**
-     * Returns a path digraph on {@code V} vertices.
+     * Returns a path digraph with {@code V} vertices.
+     *
      * @param V the number of vertices in the path
-     * @return a digraph that is a directed path on {@code V} vertices
+     * @return a digraph that is a directed path with {@code V} vertices
      */
     public static Digraph path(int V) {
         Digraph digraph = new Digraph(V);
@@ -319,9 +346,10 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns a complete binary tree digraph on {@code V} vertices.
+     * Returns a complete binary tree digraph with {@code V} vertices.
+     *
      * @param V the number of vertices in the binary tree
-     * @return a digraph that is a complete binary tree on {@code V} vertices
+     * @return a digraph that is a complete binary tree with {@code V} vertices
      */
     public static Digraph binaryTree(int V) {
         Digraph digraph = new Digraph(V);
@@ -336,11 +364,14 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns a cycle digraph on {@code V} vertices.
+     * Returns a cycle digraph with {@code V} vertices.
+     *
      * @param V the number of vertices in the cycle
-     * @return a digraph that is a directed cycle on {@code V} vertices
+     * @return a digraph that is a directed cycle with {@code V} vertices
+     * @throws IllegalArgumentException if {@code V} is not positive
      */
     public static Digraph cycle(int V) {
+        if (V < 1) throw new IllegalArgumentException("Number of vertices must be positive");
         Digraph digraph = new Digraph(V);
         int[] vertices = new int[V];
         for (int i = 0; i < V; i++)
@@ -354,11 +385,11 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns an Eulerian cycle digraph on {@code V} vertices.
+     * Returns an Eulerian cycle digraph with {@code V} vertices.
      *
      * @param  V the number of vertices in the cycle
      * @param  E the number of edges in the cycle
-     * @return a digraph that is a directed Eulerian cycle on {@code V} vertices
+     * @return a digraph that is a directed Eulerian cycle with {@code V} vertices
      *         and {@code E} edges
      * @throws IllegalArgumentException if either {@code V <= 0} or {@code E <= 0}
      */
@@ -379,11 +410,11 @@ public class DigraphGenerator {
     }
 
     /**
-     * Returns an Eulerian path digraph on {@code V} vertices.
+     * Returns an Eulerian path digraph with {@code V} vertices.
      *
      * @param  V the number of vertices in the path
      * @param  E the number of edges in the path
-     * @return a digraph that is a directed Eulerian path on {@code V} vertices
+     * @return a digraph that is a directed Eulerian path with {@code V} vertices
      *         and {@code E} edges
      * @throws IllegalArgumentException if either {@code V <= 0} or {@code E < 0}
      */
@@ -403,75 +434,81 @@ public class DigraphGenerator {
     }
 
    /**
-     * Returns a random simple digraph on {@code V} vertices, {@code E}
-     * edges and (at least) {@code c} strong components. The vertices are randomly
+     * Returns a random simple digraph with {@code V} vertices, {@code E} edges,
+     * and exactly {@code c} strong components. The vertices are randomly
      * assigned integer labels between {@code 0} and {@code c-1} (corresponding to
-     * strong components). Then, a strong component is creates among the vertices
-     * with the same label. Next, random edges (either between two vertices with
-     * the same labels or from a vertex with a smaller label to a vertex with a
-     * larger label). The number of components will be equal to the number of
-     * distinct labels that are assigned to vertices.
+     * strong components), with each label used at least once.
+     * The vertices with each label are connected by an in-tree and an
+     * out-tree with the same root. Additional edges are chosen at random, either
+     * between vertices with the same label or from a vertex with a smaller label
+     * to a vertex with a larger label.
      *
      * @param V the number of vertices
      * @param E the number of edges
-     * @param c the (maximum) number of strong components
-     * @return a random simple digraph on {@code V} vertices and
-               {@code E} edges, with (at most) {@code c} strong components
-     * @throws IllegalArgumentException if {@code c} is larger than {@code V}
+     * @param c the number of strong components
+     * @return a random simple digraph with {@code V} vertices and
+     *         {@code E} edges, with {@code c} strong components
+     * @throws IllegalArgumentException unless {@code 1 <= c <= V} and
+     *         {@code 2*(V-c) <= E <= V*(V-1)/2}
      */
     public static Digraph strong(int V, int E, int c) {
-        if (c >= V || c <= 0)
+        if (c > V || c <= 0)
             throw new IllegalArgumentException("Number of components must be between 1 and V");
-        if (E <= 2*(V-c))
+        if (E <  2L * (V - c))
             throw new IllegalArgumentException("Number of edges must be at least 2(V-c)");
-        if (E > (long) V*(V-1) / 2)
+        if (E > (long) V * (V - 1) / 2)
             throw new IllegalArgumentException("Too many edges");
 
-        // the digraph
         Digraph digraph = new Digraph(V);
-
-        // edges added to G (to avoid duplicate edges)
         SET<Edge> set = new SET<Edge>();
 
+        // Use every component label at least once.
         int[] label = new int[V];
-        for (int v = 0; v < V; v++)
+        for (int v = 0; v < c; v++)
+            label[v] = v;
+        for (int v = c; v < V; v++)
             label[v] = StdRandom.uniformInt(c);
+        StdRandom.shuffle(label);
 
-        // make all vertices with label c a strong component by
-        // combining a rooted in-tree and a rooted out-tree
+        // Group the vertices by component label.
+        int[] size = new int[c];
+        for (int v = 0; v < V; v++)
+            size[label[v]]++;
+
+        int[][] component = new int[c][];
+        for (int i = 0; i < c; i++)
+            component[i] = new int[size[i]];
+
+        int[] next = new int[c];
+        for (int v = 0; v < V; v++) {
+            int i = label[v];
+            component[i][next[i]] = v;
+            next[i]++;
+        }
+
         for (int i = 0; i < c; i++) {
-            // how many vertices in component c
-            int count = 0;
-            for (int v = 0; v < digraph.V(); v++) {
-                if (label[v] == i) count++;
-            }
-
-            // if (count == 0) System.err.println("less than desired number of strong components");
-
-            int[] vertices = new int[count];
-            int j = 0;
-            for (int v = 0; v < V; v++) {
-                if (label[v] == i) vertices[j++] = v;
-            }
+            int[] vertices = component[i];
+            int count = vertices.length;
             StdRandom.shuffle(vertices);
 
-            // rooted-in tree with root = vertices[count-1]
-            for (int v = 0; v < count-1; v++) {
-                int w = StdRandom.uniformInt(v+1, count);
-                Edge e = new Edge(w, v);
+            // Build an out-tree rooted at vertices[count - 1].
+            for (int v = 0; v < count - 1; v++) {
+                int w = StdRandom.uniformInt(v + 1, count);
+                Edge e = new Edge(vertices[w], vertices[v]);
                 set.add(e);
-                digraph.addEdge(vertices[w], vertices[v]);
+                digraph.addEdge(e.v, e.w);
             }
 
-            // rooted-out tree with root = vertices[count-1]
-            for (int v = 0; v < count-1; v++) {
-                int w = StdRandom.uniformInt(v+1, count);
-                Edge e = new Edge(v, w);
+            // Build an in-tree with the same root.
+            for (int v = 0; v < count - 1; v++) {
+                int w = StdRandom.uniformInt(v + 1, count);
+                Edge e = new Edge(vertices[v], vertices[w]);
                 set.add(e);
-                digraph.addEdge(vertices[v], vertices[w]);
+                digraph.addEdge(e.v, e.w);
             }
         }
 
+        // Edges between components go only from smaller to larger labels.
         while (digraph.E() < E) {
             int v = StdRandom.uniformInt(V);
             int w = StdRandom.uniformInt(V);
@@ -493,6 +530,9 @@ public class DigraphGenerator {
     public static void main(String[] args) {
         int V = Integer.parseInt(args[0]);
         int E = Integer.parseInt(args[1]);
+        if (V < 1) throw new IllegalArgumentException("Number of vertices must be positive");
+        long maxDAGEdges = (long) V * (V - 1) / 2;
+
         StdOut.println("complete graph");
         StdOut.println(complete(V));
         StdOut.println();
@@ -509,13 +549,15 @@ public class DigraphGenerator {
         StdOut.println(cycle(V));
         StdOut.println();
 
-        StdOut.println("Eulierian path");
+        StdOut.println("Eulerian path");
         StdOut.println(eulerianPath(V, E));
         StdOut.println();
 
-        StdOut.println("Eulierian cycle");
-        StdOut.println(eulerianCycle(V, E));
-        StdOut.println();
+        if (E > 0) {
+            StdOut.println("Eulerian cycle");
+            StdOut.println(eulerianCycle(V, E));
+            StdOut.println();
+        }
 
         StdOut.println("binary tree");
         StdOut.println(binaryTree(V));
@@ -525,25 +567,35 @@ public class DigraphGenerator {
         StdOut.println(tournament(V));
         StdOut.println();
 
-        StdOut.println("DAG");
-        StdOut.println(dag(V, E));
-        StdOut.println();
+        if (E <= maxDAGEdges) {
+            StdOut.println("DAG");
+            StdOut.println(dag(V, E));
+            StdOut.println();
+        }
 
-        StdOut.println("rooted-in DAG");
-        StdOut.println(rootedInDAG(V, E));
-        StdOut.println();
+        if (E >= V - 1 && E <= maxDAGEdges) {
+            StdOut.println("rooted-in DAG");
+            StdOut.println(rootedInDAG(V, E));
+            StdOut.println();
 
-        StdOut.println("rooted-out DAG");
-        StdOut.println(rootedOutDAG(V, E));
-        StdOut.println();
+            StdOut.println("rooted-out DAG");
+            StdOut.println(rootedOutDAG(V, E));
+            StdOut.println();
+        }
 
         StdOut.println("rooted-in tree");
         StdOut.println(rootedInTree(V));
         StdOut.println();
 
-        StdOut.println("rooted-out DAG");
+        StdOut.println("rooted-out tree");
         StdOut.println(rootedOutTree(V));
         StdOut.println();
+
+        if (V >= 3 && E >= 2 * (V - 3) && E <= maxDAGEdges) {
+            StdOut.println("3 strong components");
+            StdOut.println(strong(V, E, 3));
+            StdOut.println();
+        }
     }
 
 }

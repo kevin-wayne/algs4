@@ -15,7 +15,7 @@ package edu.princeton.cs.algs4;
 /**
  *  The {@code GraphGenerator} class provides static methods for creating
  *  various graphs, including Erdos-Renyi random graphs, random bipartite
- *  graphs, random k-regular graphs, and random rooted trees.
+ *  graphs, random k-regular graphs, and random labeled trees.
  *  <p>
  *  For additional documentation, see <a href="https://algs4.cs.princeton.edu/41graph">Section 4.1</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
@@ -53,8 +53,9 @@ public class GraphGenerator {
 
     /**
      * Returns a random simple graph containing {@code V} vertices and {@code E} edges.
+     *
      * @param V the number of vertices
-     * @param E the number of vertices
+     * @param E the number of edges
      * @return a random simple graph on {@code V} vertices, containing a total
      *     of {@code E} edges
      * @throws IllegalArgumentException if no such simple graph exists
@@ -80,6 +81,7 @@ public class GraphGenerator {
      * Returns a random simple graph on {@code V} vertices, with an
      * edge between any two vertices with probability {@code p}. This is sometimes
      * referred to as the Erdos-Renyi random graph model.
+     *
      * @param V the number of vertices
      * @param p the probability of choosing an edge
      * @return a random simple graph on {@code V} vertices, with an edge between
@@ -87,8 +89,9 @@ public class GraphGenerator {
      * @throws IllegalArgumentException if probability is not between 0 and 1
      */
     public static Graph simple(int V, double p) {
-        if (p < 0.0 || p > 1.0)
+        if (!(p >= 0.0 && p <= 1.0)) {
             throw new IllegalArgumentException("Probability must be between 0 and 1");
+        }
         Graph graph = new Graph(V);
         for (int v = 0; v < V; v++)
             for (int w = v+1; w < V; w++)
@@ -99,6 +102,7 @@ public class GraphGenerator {
 
     /**
      * Returns the complete graph on {@code V} vertices.
+     *
      * @param V the number of vertices
      * @return the complete graph on {@code V} vertices
      */
@@ -108,26 +112,35 @@ public class GraphGenerator {
 
     /**
      * Returns a complete bipartite graph on {@code V1} and {@code V2} vertices.
+     *
      * @param V1 the number of vertices in one partition
      * @param V2 the number of vertices in the other partition
      * @return a complete bipartite graph on {@code V1} and {@code V2} vertices
-     * @throws IllegalArgumentException if probability is not between 0 and 1
+     * @throws IllegalArgumentException if the number of edges exceeds {@code Integer.MAX_VALUE}
+     * @throws IllegalArgumentException if either partition size is negative
      */
     public static Graph completeBipartite(int V1, int V2) {
-        return bipartite(V1, V2, V1*V2);
+        if (V1 < 0 || V2 < 0) throw new IllegalArgumentException("Partition sizes must be nonnegative");
+        long edges = (long) V1 * V2;
+        if (edges > Integer.MAX_VALUE)
+            throw new IllegalArgumentException("Too many edges");
+        return bipartite(V1, V2, 1.0);
     }
 
     /**
      * Returns a random simple bipartite graph on {@code V1} and {@code V2} vertices
      * with {@code E} edges.
+     *
      * @param V1 the number of vertices in one partition
      * @param V2 the number of vertices in the other partition
      * @param E the number of edges
      * @return a random simple bipartite graph on {@code V1} and {@code V2} vertices,
      *    containing a total of {@code E} edges
+     * @throws IllegalArgumentException if either partition size is negative
      * @throws IllegalArgumentException if no such simple bipartite graph exists
      */
     public static Graph bipartite(int V1, int V2, int E) {
+        if (V1 < 0 || V2 < 0) throw new IllegalArgumentException("Partition sizes must be nonnegative");
         if (E > (long) V1*V2) throw new IllegalArgumentException("Too many edges");
         if (E < 0)            throw new IllegalArgumentException("Too few edges");
         Graph graph = new Graph(V1 + V2);
@@ -151,18 +164,24 @@ public class GraphGenerator {
     }
 
     /**
-     * Returns a random simple bipartite graph on {@code V1} and {@code V2} vertices,
-     * containing each possible edge with probability {@code p}.
+     * Returns a random simple bipartite graph with {@code V1} vertices
+     * in one partition and {@code V2} vertices in the other.
+     * The vertices are assigned to the two partitions uniformly at random.
+     * Each pair of vertices in opposite partitions is connected by an edge
+     * independently with probability {@code p}.
+     *
      * @param V1 the number of vertices in one partition
      * @param V2 the number of vertices in the other partition
-     * @param p the probability that the graph contains an edge with one endpoint in either side
-     * @return a random simple bipartite graph on {@code V1} and {@code V2} vertices,
-     *    containing each possible edge with probability {@code p}
-     * @throws IllegalArgumentException if probability is not between 0 and 1
+     * @param p the probability of including each edge across the bipartition
+     * @return a random simple bipartite graph
+     * @throws IllegalArgumentException unless {@code 0 <= p <= 1}
+     * @throws IllegalArgumentException if either partition size is negative
      */
     public static Graph bipartite(int V1, int V2, double p) {
-        if (p < 0.0 || p > 1.0)
+        if (!(p >= 0.0 && p <= 1.0)) {
             throw new IllegalArgumentException("Probability must be between 0 and 1");
+        }
+        if (V1 < 0 || V2 < 0) throw new IllegalArgumentException("Partition sizes must be nonnegative");
         int[] vertices = new int[V1 + V2];
         for (int i = 0; i < V1 + V2; i++)
             vertices[i] = i;
@@ -177,6 +196,7 @@ public class GraphGenerator {
 
     /**
      * Returns a path graph on {@code V} vertices.
+     *
      * @param V the number of vertices in the path
      * @return a path graph on {@code V} vertices
      */
@@ -194,6 +214,7 @@ public class GraphGenerator {
 
     /**
      * Returns a complete binary tree graph on {@code V} vertices.
+     *
      * @param V the number of vertices in the binary tree
      * @return a complete binary tree graph on {@code V} vertices
      */
@@ -211,10 +232,13 @@ public class GraphGenerator {
 
     /**
      * Returns a cycle graph on {@code V} vertices.
+     *
      * @param V the number of vertices in the cycle
      * @return a cycle graph on {@code V} vertices
+     * @throws IllegalArgumentException if {@code V} is not positive
      */
     public static Graph cycle(int V) {
+        if (V < 1) throw new IllegalArgumentException("Number of vertices must be positive");
         Graph graph = new Graph(V);
         int[] vertices = new int[V];
         for (int i = 0; i < V; i++)
@@ -278,6 +302,7 @@ public class GraphGenerator {
 
     /**
      * Returns a wheel graph on {@code V} vertices.
+     *
      * @param V the number of vertices in the wheel
      * @return a wheel graph on {@code V} vertices: a single vertex connected to
      *     every vertex in a cycle on {@code V-1} vertices
@@ -306,6 +331,7 @@ public class GraphGenerator {
 
     /**
      * Returns a star graph on {@code V} vertices.
+     *
      * @param V the number of vertices in the star
      * @return a star graph on {@code V} vertices: a single vertex connected to
      *     every other vertex
@@ -327,15 +353,21 @@ public class GraphGenerator {
     }
 
     /**
-     * Returns a uniformly random {@code k}-regular graph on {@code V} vertices
-     * (not necessarily simple). The graph is simple with probability only about e^(-k^2/4),
-     * which is tiny when k = 14.
+     * Returns a random {@code k}-regular graph on {@code V} vertices
+     * (not necessarily simple).
+     * Each vertex contributes {@code k} edge ends, and the method chooses
+     * a pairing of all edge ends uniformly at random. The resulting graph
+     * may contain self-loops and parallel edges. Different {@code k}-regular
+     * graphs can occur with different probabilities.
      *
      * @param V the number of vertices in the graph
-     * @param k degree of each vertex
-     * @return a uniformly random {@code k}-regular graph on {@code V} vertices.
+     * @param k the degree of each vertex
+     * @return a random {@code k}-regular multigraph on {@code V} vertices
+     * @throws IllegalArgumentException if {@code V} or {@code k} is negative
+     * @throws IllegalArgumentException if {@code V * k} is odd
      */
     public static Graph regular(int V, int k) {
+        if (k < 0) throw new IllegalArgumentException("Degree must be nonnegative");
         if (V*k % 2 != 0) throw new IllegalArgumentException("Number of vertices * k must be even");
         Graph graph = new Graph(V);
 
@@ -360,10 +392,16 @@ public class GraphGenerator {
     /**
      * Returns a uniformly random tree on {@code V} vertices.
      * This algorithm uses a Prufer sequence and takes time proportional to <em>V log V</em>.
+     * With assertions enabled, checking the heap invariant in
+     * {@link MinPQ} increases the worst-case running time to
+     * &Theta;(<em>V</em><sup>2</sup>).
+     *
      * @param V the number of vertices in the tree
      * @return a uniformly random tree on {@code V} vertices
+     * @throws IllegalArgumentException if {@code V} is not positive
      */
     public static Graph tree(int V) {
+        if (V < 1) throw new IllegalArgumentException("Number of vertices must be positive");
         Graph graph = new Graph(V);
 
         // special case
@@ -409,8 +447,10 @@ public class GraphGenerator {
     public static void main(String[] args) {
         int V = Integer.parseInt(args[0]);
         int E = Integer.parseInt(args[1]);
+        if (V < 1) throw new IllegalArgumentException("Number of vertices must be positive");
         int V1 = V/2;
         int V2 = V - V1;
+        long  maxBipartiteEdges = (long) V1 * V2;
 
         StdOut.println("complete graph");
         StdOut.println(complete(V));
@@ -420,23 +460,27 @@ public class GraphGenerator {
         StdOut.println(simple(V, E));
         StdOut.println();
 
-        StdOut.println("Erdos-Renyi");
-        double p = (double) E / (V*(V-1)/2.0);
-        StdOut.println(simple(V, p));
-        StdOut.println();
+        if (V >= 2) {
+            StdOut.println("Erdos-Renyi");
+            double p = (double) E / (0.5 * V * (V - 1));
+            StdOut.println(simple(V, p));
+            StdOut.println();
+        }
 
         StdOut.println("complete bipartite");
         StdOut.println(completeBipartite(V1, V2));
         StdOut.println();
 
-        StdOut.println("bipartite");
-        StdOut.println(bipartite(V1, V2, E));
-        StdOut.println();
+        if (V >= 2 && E <= maxBipartiteEdges) {
+            StdOut.println("bipartite");
+            StdOut.println(bipartite(V1, V2, E));
+            StdOut.println();
 
-        StdOut.println("Erdos Renyi bipartite");
-        double q = (double) E / (V1*V2);
-        StdOut.println(bipartite(V1, V2, q));
-        StdOut.println();
+            StdOut.println("Erdos-Renyi bipartite");
+            double q = (double) E / maxBipartiteEdges;
+            StdOut.println(bipartite(V1, V2, q));
+            StdOut.println();
+        }
 
         StdOut.println("path");
         StdOut.println(path(V));
@@ -462,9 +506,11 @@ public class GraphGenerator {
         StdOut.println(star(V));
         StdOut.println();
 
-        StdOut.println("wheel");
-        StdOut.println(wheel(V));
-        StdOut.println();
+        if (V >= 2) {
+            StdOut.println("wheel");
+            StdOut.println(wheel(V));
+            StdOut.println();
+        }
     }
 
 }

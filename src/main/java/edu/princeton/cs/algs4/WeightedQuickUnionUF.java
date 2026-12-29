@@ -76,6 +76,10 @@ public class WeightedQuickUnionUF {
      * @throws IllegalArgumentException if {@code n < 0}
      */
     public WeightedQuickUnionUF(int n) {
+        if (n < 0) {
+            throw new IllegalArgumentException("number of elements must be nonnegative");
+        }
+
         count = n;
         parent = new int[n];
         size = new int[n];
@@ -88,7 +92,7 @@ public class WeightedQuickUnionUF {
     /**
      * Returns the number of sets.
      *
-     * @return the number of sets (between {@code 1} and {@code n})
+     * @return the number of sets
      */
     public int count() {
         return count;

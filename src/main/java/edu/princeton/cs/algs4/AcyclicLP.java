@@ -1,12 +1,11 @@
 /******************************************************************************
  *  Compilation:  javac AcyclicLP.java
- *  Execution:    java AcyclicP V E
- *  Dependencies: EdgeWeightedDigraph.java DirectedEdge.java Topological.java
+ *  Execution:    java AcyclicLP filename.txt s
+ *  Dependencies: EdgeWeightedDigraph.java DirectedEdge.java TopologicalX.java
+ *                Stack.java In.java StdOut.java
  *  Data files:   https://algs4.cs.princeton.edu/44sp/tinyEWDAG.txt
  *
  *  Computes longest paths in an edge-weighted acyclic digraph.
- *
- *  Remark: should probably check that graph is a DAG before running
  *
  *  % java AcyclicLP tinyEWDAG.txt 5
  *  5 to 0 (2.44)  5->1  0.32   1->3  0.29   3->6  0.52   6->4  0.93   4->0  0.38
@@ -25,23 +24,27 @@ package edu.princeton.cs.algs4;
 /**
  *  The {@code AcyclicLP} class represents a data type for solving the
  *  single-source longest paths problem in edge-weighted directed
- *  acyclic graphs (DAGs). The edge weights can be positive, negative, or zero.
+ *  acyclic graphs (DAGs). The edge weights must be finite and can be positive,
+ *  negative, or zero.
  *  <p>
- *  This implementation uses a topological-sort based algorithm.
+ *  This implementation uses a nonrecursive topological-sort based algorithm.
  *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time in the
  *  worst case, where <em>V</em> is the number of vertices and
  *  <em>E</em> is the number of edges.
- *  Each instance method takes &Theta;(1) time.
+ *  The {@link #pathTo(int)} method takes time proportional to the number of
+ *  vertices on the returned path, or constant time if no path exists.
+ *  Each other instance method takes constant time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the
  *  edge-weighted digraph).
  *  <p>
  *  This correctly computes longest paths if all arithmetic performed is
  *  without floating-point rounding error or arithmetic overflow.
- *  This is the case if all edge weights are integers and if none of the
- *  intermediate results exceeds 2<sup>52</sup>. Since all intermediate
- *  results are sums of edge weights, they are bounded by <em>V C</em>,
- *  where <em>V</em> is the number of vertices and <em>C</em> is the maximum
- *  absolute value of any edge weight.
+ *  A sufficient condition is that all edge weights are integers and
+ *  every finite intermediate path sum has absolute value at most
+ *  2<sup>52</sup>. Since the digraph is acyclic, the absolute value
+ *  of each such sum is bounded by <em>V C</em>, where <em>V</em> is
+ *  the number of vertices and <em>C</em> is the maximum absolute
+ *  value of any edge weight.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/44sp">Section 4.4</a> of
@@ -60,12 +63,14 @@ public class AcyclicLP {
      * @param digraph the acyclic digraph
      * @param s the source vertex
      * @throws IllegalArgumentException if the digraph is not acyclic
+     * @throws IllegalArgumentException if an edge weight is infinite
      * @throws IllegalArgumentException unless {@code 0 <= s < V}
      */
     public AcyclicLP(EdgeWeightedDigraph digraph, int s) {
         distTo = new double[digraph.V()];
         edgeTo = new DirectedEdge[digraph.V()];
 
+        validateEdgeWeights(digraph);
         validateVertex(s);
 
         for (int v = 0; v < digraph.V(); v++)
@@ -73,7 +78,7 @@ public class AcyclicLP {
         distTo[s] = 0.0;
 
         // relax vertices in topological order
-        Topological topological = new Topological(digraph);
+        TopologicalX topological = new TopologicalX(digraph);
         if (!topological.hasOrder())
             throw new IllegalArgumentException("Digraph is not acyclic.");
         for (int v : topological.order()) {
@@ -137,6 +142,17 @@ public class AcyclicLP {
         int V = distTo.length;
         if (v < 0 || v >= V)
             throw new IllegalArgumentException("vertex " + v + " is not between 0 and " + (V-1));
+    }
+
+    // throw an IllegalArgumentException if any edge weight is infinite
+    private static void validateEdgeWeights(EdgeWeightedDigraph digraph) {
+        for (int v = 0; v < digraph.V(); v++) {
+            for (DirectedEdge e : digraph.adj(v)) {
+                if (!Double.isFinite(e.weight())) {
+                    throw new IllegalArgumentException("edge " + e + " must have finite weight");
+                }
+            }
+        }
     }
 
     /**

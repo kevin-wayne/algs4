@@ -1,6 +1,6 @@
 /******************************************************************************
  *  Compilation:  javac Bipartite.java
- *  Execution:    java  Bipartite V E F
+ *  Execution:    java  Bipartite V1 V2 E F
  *  Dependencies: Graph.java
  *  Data files:   https://algs4.cs.princeton.edu/41graph/tinyG.txt
  *                https://algs4.cs.princeton.edu/41graph/mediumG.txt
@@ -103,11 +103,11 @@ public class Bipartite {
     }
 
     /**
-     * Returns the side of the bipartite that vertex {@code v} is on.
+     * Returns the side of the bipartition that vertex {@code v} is on.
      *
      * @param  v the vertex
      * @return the side of the bipartition that vertex {@code v} is on; two vertices
-     *         are in the same side of the bipartition if and only if they have the
+     *         are on the same side of the bipartition if and only if they have the
      *         same color
      * @throws IllegalArgumentException unless {@code 0 <= v < V}
      * @throws UnsupportedOperationException if this method is called when the graph
@@ -147,12 +147,29 @@ public class Bipartite {
 
         // graph has an odd-length cycle
         else {
-            // verify cycle
+            // The starting vertex appears again at the end, so an odd-length
+            // cycle has an even number of entries.
+            if (cycle == null || cycle.isEmpty() || cycle.size() % 2 != 0) return false;
+
             int first = -1, last = -1;
-            for (int v : oddCycle()) {
+            for (int v : cycle) {
+                if (v < 0 || v >= graph.V()) return false;
+
                 if (first == -1) first = v;
+                else {
+                    // Check that the edge from last to v exists.
+                    boolean adjacent = false;
+                    for (int w : graph.adj(last)) {
+                        if (w == v) {
+                            adjacent = true;
+                            break;
+                        }
+                    }
+                    if (!adjacent) return false;
+                }
                 last = v;
             }
+
             if (first != last) {
                 System.err.printf("cycle begins with %d and ends with %d\n", first, last);
                 return false;
@@ -179,6 +196,13 @@ public class Bipartite {
         int V2 = Integer.parseInt(args[1]);
         int E  = Integer.parseInt(args[2]);
         int F  = Integer.parseInt(args[3]);
+
+        if (F < 0) {
+            throw new IllegalArgumentException("number of extra edges must be nonnegative");
+        }
+        if (V1 == 0 && V2 == 0 && F > 0) {
+            throw new IllegalArgumentException("Cannot add edges to a graph with no vertices");
+        }
 
         // create random bipartite graph with V1 vertices on left side,
         // V2 vertices on right side, and E edges; then add F random edges

@@ -1,7 +1,7 @@
 /******************************************************************************
  *  Compilation:  javac TransitiveClosure.java
  *  Execution:    java TransitiveClosure filename.txt
- *  Dependencies: Digraph.java DepthFirstDirectedPaths.java In.java StdOut.java
+ *  Dependencies: Digraph.java DirectedDFS.java In.java StdOut.java
  *  Data files:   https://algs4.cs.princeton.edu/42digraph/tinyDG.txt
  *
  *  Compute transitive closure of a digraph and support
@@ -20,9 +20,9 @@
  *    3:   T  T  T  T  T  T
  *    4:   T  T  T  T  T  T
  *    5:   T  T  T  T  T  T
- *    6:   T  T  T  T  T  T  T        T  T  T  T
+ *    6:   T  T  T  T  T  T  T     T  T  T  T  T
  *    7:   T  T  T  T  T  T  T  T  T  T  T  T  T
- *    8:   T  T  T  T  T  T  T  T  T  T  T  T  T
+ *    8:   T  T  T  T  T  T  T     T  T  T  T  T
  *    9:   T  T  T  T  T  T           T  T  T  T
  *   10:   T  T  T  T  T  T           T  T  T  T
  *   11:   T  T  T  T  T  T           T  T  T  T
@@ -36,8 +36,8 @@ package edu.princeton.cs.algs4;
  *  The {@code TransitiveClosure} class represents a data type for
  *  computing the transitive closure of a digraph.
  *  <p>
- *  This implementation runs depth-first search from each vertex.
- *  The constructor takes &Theta;(<em>V</em>(<em>V</em> + <em>E</em>))
+ *  This implementation runs breadth-first search from each vertex.
+ *  The constructor takes &Theta;(<em>V</em>(<em>V</em> + <em>E</em>)) time
  *  in the worst case, where <em>V</em> is the number of vertices and
  *  <em>E</em> is the number of edges.
  *  Each instance method takes &Theta;(1) time.
@@ -45,8 +45,8 @@ package edu.princeton.cs.algs4;
  *  <p>
  *  For large digraphs, you may want to consider a more sophisticated algorithm.
  *  <a href = "http://www.cs.hut.fi/~enu/thesis.html">Nuutila</a> proposes two
- *  algorithm for the problem (based on strong components and an interval representation)
- *  that runs in &Theta;(<em>E</em> + <em>V</em>) time on typical digraphs.
+ *  algorithms for the problem (based on strong components and an interval representation)
+ *  that run in &Theta;(<em>E</em> + <em>V</em>) time on typical digraphs.
  *
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/42digraph">Section 4.2</a> of
@@ -56,16 +56,21 @@ package edu.princeton.cs.algs4;
  *  @author Kevin Wayne
  */
 public class TransitiveClosure {
-    private DirectedDFS[] tc;  // tc[v] = reachable from v
+    private final boolean[][] tc;  // tc[v][w] = is w reachable from v?
+
 
     /**
      * Computes the transitive closure of a digraph.
      * @param digraph the digraph
      */
     public TransitiveClosure(Digraph digraph) {
-        tc = new DirectedDFS[digraph.V()];
-        for (int v = 0; v < digraph.V(); v++)
-            tc[v] = new DirectedDFS(digraph, v);
+        int V = digraph.V();
+        tc = new boolean[V][V];
+        for (int v = 0; v < V; v++) {
+            BreadthFirstDirectedPaths bfs = new BreadthFirstDirectedPaths(digraph, v);
+            for (int w = 0; w < V; w++)
+                tc[v][w] = bfs.hasPathTo(w);
+        }
     }
 
     /**
@@ -80,7 +85,7 @@ public class TransitiveClosure {
     public boolean reachable(int v, int w) {
         validateVertex(v);
         validateVertex(w);
-        return tc[v].marked(w);
+        return tc[v][w];
     }
 
     // throw an IllegalArgumentException unless {@code 0 <= v < V}
@@ -106,7 +111,7 @@ public class TransitiveClosure {
         for (int v = 0; v < digraph.V(); v++)
             StdOut.printf("%3d", v);
         StdOut.println();
-        StdOut.println("--------------------------------------------");
+        StdOut.println("-".repeat(5 + 3 * digraph.V()));
 
         // print transitive closure
         for (int v = 0; v < digraph.V(); v++) {

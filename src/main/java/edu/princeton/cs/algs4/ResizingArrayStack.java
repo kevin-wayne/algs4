@@ -26,10 +26,10 @@ import java.util.NoSuchElementException;
  *  for peeking at the top item, testing if the stack is empty, and iterating through
  *  the items in LIFO order.
  *  <p>
- *  This implementation uses a resizing array, which double the underlying array
+ *  This implementation uses a resizing array, which doubles the underlying array
  *  when it is full and halves the underlying array when it is one-quarter full.
  *  The <em>push</em> and <em>pop</em> operations take constant amortized time.
- *  The <em>size</em>, <em>peek</em>, and <em>is-empty</em> operations takes
+ *  The <em>size</em>, <em>peek</em>, and <em>is-empty</em> operations take
  *  constant time in the worst case.
  *  <p>
  *  For additional documentation,
@@ -133,7 +133,7 @@ public class ResizingArrayStack<Item> implements Iterable<Item> {
         return new ReverseArrayIterator();
     }
 
-    // a array iterator, in reverse order
+    // an array iterator, in reverse order
     private class ReverseArrayIterator implements Iterator<Item> {
         private int i;
 
@@ -153,7 +153,7 @@ public class ResizingArrayStack<Item> implements Iterable<Item> {
 
 
     /**
-     * Unit tests the {@code Stack} data type.
+     * Unit tests the {@code ResizingArrayStack} data type.
      *
      * @param args the command-line arguments
      */

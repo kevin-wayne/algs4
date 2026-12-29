@@ -12,13 +12,15 @@ package edu.princeton.cs.algs4;
 /**
  *  The {@code Inversions} class provides static methods to count the
  *  number of <em>inversions</em> in either an array of integers or comparables.
- *  An inversion in an array {@code a[]} is a pair of indicies {@code i} and
+ *  An inversion in an array {@code a[]} is a pair of indices {@code i} and
  *  {@code j} such that {@code i < j} and {@code a[i] > a[j]}.
  *  <p>
  *  This implementation uses a generalization of mergesort. The <em>count</em>
  *  operation takes &Theta;(<em>n</em> log <em>n</em>) time to count the
  *  number of inversions in any array of length <em>n</em> (assuming
  *  comparisons take constant time).
+ *  With assertions enabled, the brute-force checks increase the
+ *  running time to &Theta;(<em>n</em><sup>2</sup>).
  *  <p>
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/22mergesort">Section 2.2</a>
@@ -71,7 +73,7 @@ public class Inversions {
      * The argument array is not modified.
      * @param  a the array
      * @return the number of inversions in the array. An inversion is a pair of
-     *         indicies {@code i} and {@code j} such that {@code i < j}
+     *         indices {@code i} and {@code j} such that {@code i < j}
      *         and {@code a[i] > a[j]}.
      */
     public static long count(int[] a) {
@@ -125,7 +127,7 @@ public class Inversions {
      * @param  a the array
      * @param <Key> the inferred type of the elements in the array
      * @return the number of inversions in the array. An inversion is a pair of
-     *         indicies {@code i} and {@code j} such that {@code i < j}
+     *         indices {@code i} and {@code j} such that {@code i < j}
      *         and {@code a[i].compareTo(a[j]) > 0}.
      */
     public static <Key extends Comparable<Key>> long count(Key[] a) {
@@ -160,8 +162,9 @@ public class Inversions {
     }
 
     /**
-     * Reads a sequence of integers from standard input and
-     * prints the number of inversions to standard output.
+     * Reads a sequence of integers from standard input and prints the
+     * number of inversions twice, first using an {@code int[]} array
+     * and then using an {@code Integer[]} array.
      *
      * @param args the command-line arguments
      */

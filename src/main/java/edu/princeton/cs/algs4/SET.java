@@ -6,15 +6,11 @@
  *  Set implementation using Java's TreeSet library.
  *  Does not allow duplicates.
  *
- *  % java SET
- *  128.112.136.11
- *  208.216.181.15
- *  null
- *
  ******************************************************************************/
 
 package edu.princeton.cs.algs4;
 
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.TreeSet;
@@ -26,22 +22,25 @@ import java.util.TreeSet;
  *  <em>maximum</em>, <em>floor</em>, and <em>ceiling</em> and set methods
  *  for <em>union</em>, <em>intersection</em>, and <em>equality</em>.
  *  <p>
- *  Even though this implementation include the method {@code equals()}, it
+ *  Even though this implementation includes the method {@code equals()}, it
  *  does not support the method {@code hashCode()} because sets are mutable.
  *  <p>
- *  This implementation uses a balanced binary search tree. It requires that
- *  the key type implements the {@code Comparable} interface and calls the
- *  {@code compareTo()} and method to compare two keys. It does not call either
- *  {@code equals()} or {@code hashCode()}.
+ *  The key type must implement {@code Comparable}.
+ *  Two keys are treated as equal if {@code compareTo()} returns zero.
+ *  This implementation does not use {@code equals()} or {@code hashCode()}
+ *  to compare keys.
+ *  <p>
+ *  This implementation uses a <em>red-black BST</em>.
  *  The <em>add</em>, <em>contains</em>, <em>delete</em>, <em>minimum</em>,
  *  <em>maximum</em>, <em>ceiling</em>, and <em>floor</em> methods take
  *  logarithmic time in the worst case.
- *  The <em>size</em>, and <em>is-empty</em> operations take constant time.
- *  Construction takes constant time.
+ *  The <em>size</em> and <em>is-empty</em> operations take constant time.
+ *  Constructing an empty set takes constant time. Constructing a copy
+ *  takes time proportional to the number of keys in the set being copied.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/35applications">Section 3.5</a> of
- *  <i>Algorithms in Java, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
+ *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
@@ -140,11 +139,12 @@ public class SET<Key extends Comparable<Key>> implements Iterable<Key> {
      * Returns all of the keys in this set, as an iterator.
      * To iterate over all of the keys in a set named {@code set}, use the
      * foreach notation: {@code for (Key key : set)}.
+     * The iterator does not support {@code remove()}.
      *
      * @return an iterator to all of the keys in this set
      */
     public Iterator<Key> iterator() {
-        return set.iterator();
+        return Collections.unmodifiableSet(set).iterator();
     }
 
     /**
@@ -189,7 +189,7 @@ public class SET<Key extends Comparable<Key>> implements Iterable<Key> {
      * Returns the largest key in this set less than or equal to {@code key}.
      *
      * @param  key the key
-     * @return the largest key in this set table less than or equal to {@code key}
+     * @return the largest key in this set less than or equal to {@code key}
      * @throws IllegalArgumentException if {@code key} is {@code null}
      * @throws NoSuchElementException if there is no such key
      */
@@ -297,7 +297,7 @@ public class SET<Key extends Comparable<Key>> implements Iterable<Key> {
 
         // insert some keys
         set.add("www.cs.princeton.edu");
-        set.add("www.cs.princeton.edu");    // overwrite old value
+        set.add("www.cs.princeton.edu");    // duplicate key; has no effect
         set.add("www.princeton.edu");
         set.add("www.math.princeton.edu");
         set.add("www.yale.edu");

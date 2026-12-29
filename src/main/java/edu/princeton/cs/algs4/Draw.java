@@ -16,8 +16,8 @@
  *
  *  Remarks
  *  -------
- *    -  don't use AffineTransform for rescaling since it inverts
- *       images and strings
+ *    -  avoid using a global AffineTransform to reverse the y-axis
+ *       since it also inverts images and strings
  *    -  careful using setFont in inner loop within an animation -
  *       it can cause flicker
  *
@@ -25,6 +25,7 @@
 
 package edu.princeton.cs.algs4;
 
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
@@ -35,20 +36,27 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.MediaTracker;
+import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 import java.util.Timer;
 import java.util.TimerTask;
 
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.GeneralPath;
@@ -65,7 +73,8 @@ import java.net.URL;
 import java.net.URI;
 import java.net.URISyntaxException;
 
-import java.util.ArrayList;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 import java.util.LinkedList;
 import java.util.TreeSet;
 
@@ -78,14 +87,51 @@ import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 /**
- *  The <code>Draw</code> data type provides a basic capability for
- *  creating drawings with your programs. It uses a simple graphics model that
- *  allows you to create drawings consisting of points, lines, and curves
- *  in a window on your computer and to save the drawings to a file.
- *  This is the object-oriented version of standard draw; it supports
- *  multiple independent drawing windows.
+ *  The {@code Draw} class lets you create independent drawing windows.
+ *  Each {@code Draw} object has its own canvas, coordinate system, pen,
+ *  and font. By default, the origin is at the lower left of the canvas
+ *  and both coordinates range from 0 to 1.
+ *  <p>
+ *  For example, the following code displays the word "Hello" in blue
+ *  in one window and the word "World" in red in another.
+ *  <pre>
+ *  Draw first = new Draw();
+ *  first.setTitle("First");
+ *  first.setCanvasSize(256, 256);
+ *  first.setLocationOnScreen(50, 50);
+ *  first.setPenColor(Draw.BLUE);
+ *  first.text(0.5, 0.5, "Hello");
+ *
+ *  Draw second = new Draw();
+ *  second.setTitle("Second");
+ *  second.setCanvasSize(256, 256);
+ *  second.setLocationOnScreen(350, 50);
+ *  second.setPenColor(Draw.RED);
+ *  second.text(0.5, 0.5, "World");
+ *  </pre>
+ *  See {@link StdDraw} for examples of drawing, scaling, and animation.
+ *  To use those examples with a {@code Draw} object named {@code first},
+ *  call instance methods such as {@code first.show()} in place of
+ *  static methods such as {@code StdDraw.show()}.
+ *
+ *  <p><b>Events and timers.</b>
+ *  Call {@link #addListener(DrawListener)} to receive mouse and keyboard
+ *  events for this drawing. Call {@link #enableTimer(int)} to have the
+ *  listener's {@link DrawListener#update()} method called periodically.
+ *
+ *  <p><b>Using your own window.</b>
+ *  To embed the canvas in another GUI, add the label returned by
+ *  {@link #getJLabel()} to that GUI before drawing or adding a listener.
+ *
+ *  <p><b>File formats.</b>
+ *  JPEG ({@code .jpg} or {@code .jpeg}), PNG ({@code .png}), and GIF
+ *  ({@code .gif}) are commonly used image formats.
+ *  The {@code picture()} methods can read images in these three formats.
+ *  The {@code save()} method can write images in all three formats
+ *  as well as BMP ({@code .bmp}) and TIFF ({@code .tif} or {@code .tiff}).
  *  <p>
  *  For additional documentation, see
  *  <a href="https://introcs.cs.princeton.edu/31datatype">Section 3.1</a> of
@@ -117,9 +163,9 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     public static final Color CYAN = Color.CYAN;
 
     /**
-     *  The color fuscia (255, 0, 255).
+     *  The color fuchsia (255, 0, 255).
      */
-    public static final Color FUSCIA = new Color(255, 0, 255);
+    public static final Color FUCHSIA = new Color(255, 0, 255);
 
     /**
      *  The color dark gray (64, 64, 64).
@@ -265,6 +311,9 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     // background color
     private Color backgroundColor = DEFAULT_BACKGROUND_COLOR;
 
+    // is XOR mode enabled?
+    private boolean xorMode = false;
+
     // current title of drawing window
     private String windowTitle = DEFAULT_WINDOW_TITLE;
 
@@ -275,7 +324,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     // current pen radius
     private double penRadius = DEFAULT_PEN_RADIUS;
 
-    // show we draw immediately or wait until next show?
+    // should we draw immediately or wait until next show?
     private boolean defer = false;
 
     private double xmin = DEFAULT_XMIN;
@@ -294,29 +343,33 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     private JLabel draw;
 
     // double buffered graphics
-    private BufferedImage offscreenImage, onscreenImage;
+    private BufferedImage offscreenImage;
+    private volatile BufferedImage onscreenImage;
     private Graphics2D offscreen, onscreen;
 
     // the frame for drawing to the screen
     private JFrame frame;
 
     // is the JFrame visible (upon calling draw())?
-    private static boolean isJFrameVisible = true;
+    private volatile boolean isJFrameVisible = true;
 
     // mouse state
-    private boolean isMousePressed = false;
-    private double mouseX = 0;
-    private double mouseY = 0;
+    private final TreeSet<Integer> mouseButtonsDown = new TreeSet<>();
+    private Point mousePosition;
 
     // keyboard state
     private final LinkedList<Character> keysTyped = new LinkedList<Character>();
     private final TreeSet<Integer> keysDown = new TreeSet<Integer>();
 
     // event-based listeners
-    private final ArrayList<DrawListener> listeners = new ArrayList<DrawListener>();
+    private final CopyOnWriteArrayList<DrawListener> listeners = new CopyOnWriteArrayList<>();
 
     // timer
     private Timer timer;
+    private volatile MyTimerTask timerTask;
+
+    // prevent two timer callback from executing concurrently
+    private final Object updateLock = new Object();
 
     /**
      * Initializes an empty drawing object.
@@ -328,28 +381,36 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
 
     // initialize the drawing canvas
     private void initCanvas() {
+        if (offscreen != null) offscreen.dispose();
+        if (onscreen  != null) onscreen.dispose();
 
         // BufferedImage stuff
         offscreenImage = new BufferedImage(2*width, 2*height, BufferedImage.TYPE_INT_ARGB);
-        onscreenImage  = new BufferedImage(2*width, 2*height, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage image = new BufferedImage(2*width, 2*height, BufferedImage.TYPE_INT_ARGB);
         offscreen = offscreenImage.createGraphics();
-        onscreen  = onscreenImage.createGraphics();
         offscreen.scale(2.0, 2.0);  // since we made it 2x as big
+        onscreen  = image.createGraphics();
+        onscreen.setComposite(AlphaComposite.Src);  // replace destination pixels
 
         // initialize drawing window
+        backgroundColor = DEFAULT_BACKGROUND_COLOR;
         offscreen.setBackground(DEFAULT_BACKGROUND_COLOR);
         offscreen.clearRect(0, 0, width, height);
         onscreen.setBackground(DEFAULT_BACKGROUND_COLOR);
         onscreen.clearRect(0, 0, 2*width, 2*height);
+        onscreenImage = image;
 
-        // set the pen color
+        // set the pen color and radius
         offscreen.setColor(penColor);
+        setPenRadius(penRadius);
 
         // add antialiasing
         RenderingHints hints = new RenderingHints(null);
         hints.put(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         hints.put(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         offscreen.addRenderingHints(hints);
+
+        if (xorMode) offscreen.setXORMode(backgroundColor);
     }
 
     // initialize the GUI
@@ -357,8 +418,36 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
 
         // create the JFrame (if necessary)
         if (frame == null) {
-            frame = new JFrame();
-            frame.addKeyListener(this);    // JLabel cannot get keyboard focus
+            frame = new JFrame() {
+                @Override
+                public void dispose() {
+                    Draw.this.disableTimer();
+                    super.dispose();
+                }
+            };
+            frame.addKeyListener(this);
+
+            // A pending redraw should not reopen a window closed by the user.
+            frame.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowClosing(WindowEvent event) {
+                    int operation = frame.getDefaultCloseOperation();
+                    if (operation == JFrame.DISPOSE_ON_CLOSE || operation == JFrame.HIDE_ON_CLOSE) {
+                        isJFrameVisible = false;
+                    }
+                }
+            });
+
+            // Clear pressed keys when the window loses keyboard focus.
+            frame.addWindowFocusListener(new WindowAdapter() {
+                @Override
+                public void windowLostFocus(WindowEvent event) {
+                    synchronized (keyLock) {
+                        keysDown.clear();
+                    }
+                }
+            });
+
             frame.setFocusTraversalKeysEnabled(false);  // allow VK_TAB with isKeyPressed()
             frame.setResizable(false);
             // frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);            // closes all windows
@@ -369,26 +458,58 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
 
         // create the ImageIcon
         RetinaImageIcon icon = new RetinaImageIcon(onscreenImage);
-        draw = new JLabel(icon);
-        draw.addMouseListener(this);
-        draw.addMouseMotionListener(this);
+        if (draw == null) {
+            draw = new JLabel(icon);
+            draw.addMouseListener(this);
+            draw.addMouseMotionListener(this);
 
-        // finish up the JFrame
-        frame.setContentPane(draw);
-        frame.pack();
-        frame.requestFocusInWindow();
-        frame.setVisible(false);
+            draw.addKeyListener(this);
+            draw.setFocusTraversalKeysEnabled(false);  // allow VK_TAB with isKeyPressed()
+
+            // Clear pressed keys when the canvas loses keyboard focus.
+            draw.addFocusListener(new FocusAdapter() {
+                @Override
+                public void focusLost(FocusEvent event) {
+                    synchronized (keyLock) {
+                        keysDown.clear();
+                    }
+                }
+            });
+
+            // Clear pressed mouse buttons when the canvas disappears.
+            draw.addHierarchyListener(event -> {
+                if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0
+                        && !draw.isShowing()) {
+                    synchronized (mouseLock) {
+                        mouseButtonsDown.clear();
+                    }
+                }
+            });
+
+            frame.setContentPane(draw);
+        }
+        else {
+            draw.setIcon(icon);
+        }
+
+        if (frame.isDisplayable() && SwingUtilities.isDescendingFrom(draw, frame)) {
+            frame.pack();
+            // frame.requestFocusInWindow();
+        }
     }
 
 
     /**
-     * Makes the drawing window visible or invisible.
+     * Makes the built-in drawing window visible or invisible.
+     * If the canvas is embedded in another GUI, this method has no effect.
      *
      * @param  isVisible if {@code true}, makes the drawing window visible,
      *         otherwise hides the drawing window.
      */
     public void setVisible(boolean isVisible) {
+        if (!SwingUtilities.isDescendingFrom(draw, frame)) return;
         isJFrameVisible = isVisible;
+        if (isVisible && !frame.isDisplayable()) frame.pack();
         frame.setVisible(isVisible);
     }
 
@@ -398,10 +519,8 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      *
      * @param  x the number of pixels from the left
      * @param  y the number of pixels from the top
-     * @throws IllegalArgumentException if the width or height is 0 or negative
      */
     public void setLocationOnScreen(int x, int y) {
-        if (x <= 0 || y <= 0) throw new IllegalArgumentException();
         frame.setLocation(x, y);
     }
 
@@ -417,11 +536,11 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     }
 
     /**
-     * Sets the canvas (drawing area) to be 512-by-512 pixels.
+     * Sets the canvas (drawing area) to the default of 512-by-512 pixels.
      * This also clears the current drawing using the default background color (white).
      * Ordinarily, this method is called once, at the very beginning of a program.
      */
-    public void setCanvasSize() {
+    public void resetCanvasSize() {
         setCanvasSize(DEFAULT_SIZE, DEFAULT_SIZE);
     }
 
@@ -515,14 +634,14 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     /**
      * Sets the x-scale to the default range (between 0.0 and 1.0).
      */
-    public void setXscale() {
+    public void resetXscale() {
         setXscale(DEFAULT_XMIN, DEFAULT_XMAX);
     }
 
     /**
      * Sets the y-scale to the default range (between 0.0 and 1.0).
      */
-    public void setYscale() {
+    public void resetYscale() {
         setYscale(DEFAULT_YMIN, DEFAULT_YMAX);
     }
 
@@ -539,8 +658,10 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         validate(max, "max");
         double size = max - min;
         if (size == 0.0) throw new IllegalArgumentException("the min and max are the same");
-        xmin = min - BORDER * size;
-        xmax = max + BORDER * size;
+        synchronized (mouseLock) {
+            xmin = min - BORDER * size;
+            xmax = max + BORDER * size;
+        }
     }
 
     /**
@@ -556,28 +677,34 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         validate(max, "max");
         double size = max - min;
         if (size == 0.0) throw new IllegalArgumentException("the min and max are the same");
-        ymin = min - BORDER * size;
-        ymax = max + BORDER * size;
+        synchronized (mouseLock) {
+            ymin = min - BORDER * size;
+            ymax = max + BORDER * size;
+        }
     }
 
     /**
      * Sets both the x-scale and y-scale to the default range (between 0.0 and 1.0).
      */
-    public void setScale() {
-        setXscale();
-        setYscale();
+    public void resetScale() {
+        synchronized (mouseLock) {
+            resetXscale();
+            resetYscale();
+        }
     }
 
     /**
      * Sets both the x-scale and y-scale to the (same) specified range.
-     * @param min the minimum value of the y-scale
-     * @param max the maximum value of the y-scale
+     * @param min the minimum value of the x- and y-scales
+     * @param max the maximum value of the x- and y-scales
      * @throws IllegalArgumentException if {@code (max == min)}
      * @throws IllegalArgumentException if either {@code min} or {@code max} is either NaN or infinite
      */
     public void setScale(double min, double max) {
-        setXscale(min, max);
-        setYscale(min, max);
+        synchronized (mouseLock) {
+            setXscale(min, max);
+            setYscale(min, max);
+        }
     }
 
 
@@ -586,8 +713,17 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     private double  scaleY(double y) { return height * (ymax - y) / (ymax - ymin); }
     private double factorX(double w) { return w * width  / Math.abs(xmax - xmin);  }
     private double factorY(double h) { return h * height / Math.abs(ymax - ymin);  }
-    private double   userX(double x) { return xmin + x * (xmax - xmin) / width;    }
-    private double   userY(double y) { return ymax - y * (ymax - ymin) / height;   }
+
+    // The canvas is centered in the JLabel, which may be larger or smaller.
+    private double userX(double x) {
+        int x0 = draw.getWidth() / 2 - width / 2;
+        return xmin + (x - x0) * (xmax - xmin) / width;
+    }
+
+    private double userY(double y) {
+        int y0 = draw.getHeight() / 2 - height / 2;
+        return ymax - (y - y0) * (ymax - ymin) / height;
+    }
 
 
     /**
@@ -611,6 +747,8 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         offscreen.setBackground(backgroundColor);
         offscreen.clearRect(0, 0, width, height);
 
+        if (xorMode) offscreen.setXORMode(backgroundColor);
+
         draw();
     }
 
@@ -626,7 +764,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     /**
      * Sets the pen radius to the default (0.002).
      */
-    public void setPenRadius() {
+    public void resetPenRadius() {
         setPenRadius(DEFAULT_PEN_RADIUS);
     }
 
@@ -640,11 +778,12 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         validate(radius, "pen radius");
         validateNonnegative(radius, "pen radius");
 
-        penRadius = radius * DEFAULT_SIZE;
-        BasicStroke stroke = new BasicStroke((float) penRadius, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-        // BasicStroke stroke = new BasicStroke((float) penRadius);
+        penRadius = radius;
+        float diameter = (float) (2.0 * radius * DEFAULT_SIZE);
+        BasicStroke stroke = new BasicStroke(diameter, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
         offscreen.setStroke(stroke);
     }
+
 
     /**
      * Returns the current pen color.
@@ -667,7 +806,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     /**
      * Sets the pen color to the default color (black).
      */
-    public void setPenColor() {
+    public void resetPenColor() {
         setPenColor(DEFAULT_PEN_COLOR);
     }
 
@@ -701,21 +840,40 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
 
 
     /**
-     * Turns on xor mode.
+     * Turns on XOR mode, using the current background color as the XOR color.
+     * Clearing or resizing the canvas updates the XOR color to the new
+     * background color and leaves XOR mode enabled.
+     * <p>
+     * XOR mode preserves the alpha component of each destination pixel.
+     * Consequently, drawing on a fully transparent background has
+     * no visible effect. For best results, use an opaque background.
      */
     public void xorOn() {
+        xorMode = true;
         offscreen.setXORMode(backgroundColor);
     }
 
     /**
-     * Turns off xor mode.
+     * Turns off XOR mode and restores normal painting.
      */
     public void xorOff() {
+        xorMode = false;
         offscreen.setPaintMode();
     }
 
     /**
-     * Returns the current {@code JLabel} for use in some other GUI.
+     * Returns the current {@code JLabel} for use in another GUI.
+     * <p>
+     * If you plan to embed the drawing canvas in another GUI,
+     * add the label to that GUI before calling any drawing method,
+     * {@link #show()}, or {@link #addListener(DrawListener)}.
+     * Otherwise, the built-in drawing window may remain open.
+     * <p>
+     * The {@link #mouseX()} and {@link #mouseY()} methods and the
+     * mouse callbacks in {@link DrawListener} assume that the drawing
+     * canvas is centered both horizontally and vertically in the label.
+     * To ensure accurate mouse coordinates, preserve the default
+     * alignment and avoid adding asymmetric borders to the label.
      *
      * @return the current {@code JLabel}
      */
@@ -735,7 +893,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     /**
      * Sets the font to the default font (sans serif, 16 point).
      */
-    public void setFont() {
+    public void resetFont() {
         setFont(DEFAULT_FONT);
     }
 
@@ -783,7 +941,20 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     private void pixel(double x, double y) {
         validate(x, "x");
         validate(y, "y");
-        offscreen.fillRect((int) Math.round(scaleX(x)), (int) Math.round(scaleY(y)), 1, 1);
+        int col = (int) Math.floor(scaleX(x));
+        int row = (int) Math.floor(scaleY(y));
+
+        // include the right and bottom boundaries of the canvas
+        if (x == xmax) col = width - 1;
+        if (y == ymin) row = height - 1;
+
+        offscreen.fillRect(col, row, 1, 1);
+    }
+
+    // Use a pixel for a collapsed shape, or when both the shape and pen are tiny.
+    private boolean usePixelForOutline(double ws, double hs) {
+        if (ws == 0 && hs == 0) return true;
+        return ws <= 1 && hs <= 1 && 2 * penRadius * DEFAULT_SIZE <= 1;
     }
 
     /**
@@ -799,12 +970,9 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
 
         double xs = scaleX(x);
         double ys = scaleY(y);
-        double r = penRadius;
-        // double ws = factorX(2*r);
-        // double hs = factorY(2*r);
-        // if (ws <= 1 && hs <= 1) pixel(x, y);
-        if (r <= 1) pixel(x, y);
-        else offscreen.fill(new Ellipse2D.Double(xs - r/2, ys - r/2, r, r));
+        double r = penRadius * DEFAULT_SIZE;
+        if (2*r <= 1) pixel(x, y);
+        else offscreen.fill(new Ellipse2D.Double(xs - r, ys - r, 2*r, 2*r));
         draw();
     }
 
@@ -818,18 +986,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      * @throws IllegalArgumentException if any argument is either NaN or infinite
      */
     public void circle(double x, double y, double radius) {
-        validate(x, "x");
-        validate(y, "y");
-        validate(radius, "radius");
-        validateNonnegative(radius, "radius");
-
-        double xs = scaleX(x);
-        double ys = scaleY(y);
-        double ws = factorX(2*radius);
-        double hs = factorY(2*radius);
-        if (ws <= 1 && hs <= 1) pixel(x, y);
-        else offscreen.draw(new Ellipse2D.Double(xs - ws/2, ys - hs/2, ws, hs));
-        draw();
+        ellipse(x, y, radius, radius);
     }
 
     /**
@@ -842,20 +999,8 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      * @throws IllegalArgumentException if any argument is either NaN or infinite
      */
     public void filledCircle(double x, double y, double radius) {
-        validate(x, "x");
-        validate(y, "y");
-        validate(radius, "radius");
-        validateNonnegative(radius, "radius");
-
-        double xs = scaleX(x);
-        double ys = scaleY(y);
-        double ws = factorX(2*radius);
-        double hs = factorY(2*radius);
-        if (ws <= 1 && hs <= 1) pixel(x, y);
-        else offscreen.fill(new Ellipse2D.Double(xs - ws/2, ys - hs/2, ws, hs));
-        draw();
+        filledEllipse(x, y, radius, radius);
     }
-
 
     /**
      * Draws an ellipse with the specified semimajor and semiminor axes,
@@ -872,16 +1017,20 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     public void ellipse(double x, double y, double semiMajorAxis, double semiMinorAxis) {
         validate(x, "x");
         validate(y, "y");
-        validate(semiMajorAxis, "semimajor axis");
-        validate(semiMinorAxis, "semiminor axis");
-        validateNonnegative(semiMajorAxis, "semimajor axis");
-        validateNonnegative(semiMinorAxis, "semiminor axis");
+        validate(semiMajorAxis, "radius or semimajor axis");
+        validate(semiMinorAxis, "radius or semiminor axis");
+        validateNonnegative(semiMajorAxis, "radius semimajor axis");
+        validateNonnegative(semiMinorAxis, "radius semiminor axis");
 
         double xs = scaleX(x);
         double ys = scaleY(y);
         double ws = factorX(2*semiMajorAxis);
         double hs = factorY(2*semiMinorAxis);
-        if (ws <= 1 && hs <= 1) pixel(x, y);
+        if (usePixelForOutline(ws, hs)) pixel(x, y);
+        else if (Math.max(ws, hs) <= 2 * penRadius * DEFAULT_SIZE) {
+            // A full arc avoids a hollow center with a very thick pen.
+            offscreen.draw(new Arc2D.Double(xs - ws/2, ys - hs/2, ws, hs, 0, 360, Arc2D.OPEN));
+        }
         else offscreen.draw(new Ellipse2D.Double(xs - ws/2, ys - hs/2, ws, hs));
         draw();
     }
@@ -905,6 +1054,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         validate(semiMinorAxis, "semiminor axis");
         validateNonnegative(semiMajorAxis, "semimajor axis");
         validateNonnegative(semiMinorAxis, "semiminor axis");
+        if (semiMajorAxis == 0.0 || semiMinorAxis == 0.0) return;
 
         double xs = scaleX(x);
         double ys = scaleY(y);
@@ -913,6 +1063,21 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         if (ws <= 1 && hs <= 1) pixel(x, y);
         else offscreen.fill(new Ellipse2D.Double(xs - ws/2, ys - hs/2, ws, hs));
         draw();
+    }
+
+    // Compute the counterclockwise angular extent in degrees.
+    // Preserve a full circle if angle2 - angle1 is at least 360 degrees.
+    // Otherwise, if angle2 < angle1, wrap around as needed.
+    private static double arcExtent(double angle1, double angle2) {
+        if (angle2 >= angle1) return Math.min(360.0, angle2 - angle1);
+
+        // Reduce the angles separately to avoid loss of precision
+        // when the angles differ greatly in magnitude.
+        double start = angle1 % 360.0;
+        double end = angle2 % 360.0;
+        double extent = (end - start) % 360.0;
+        if (extent < 0.0) extent += 360.0;
+        return extent;
     }
 
     /**
@@ -936,13 +1101,16 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         validate(angle2, "angle2");
         validateNonnegative(radius, "arc radius");
 
-        while (angle2 < angle1) angle2 += 360;
+        double start = angle1 % 360.0;
+        double extent = arcExtent(angle1, angle2);
+        if (extent == 0.0) return;
+
         double xs = scaleX(x);
         double ys = scaleY(y);
         double ws = factorX(2*radius);
         double hs = factorY(2*radius);
-        if (ws <= 1 && hs <= 1) pixel(x, y);
-        else offscreen.draw(new Arc2D.Double(xs - ws/2, ys - hs/2, ws, hs, angle1, angle2 - angle1, Arc2D.OPEN));
+        if (usePixelForOutline(ws, hs)) pixel(x, y);
+        else offscreen.draw(new Arc2D.Double(xs - ws/2, ys - hs/2, ws, hs, start, extent, Arc2D.OPEN));
         draw();
     }
 
@@ -956,18 +1124,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      * @throws IllegalArgumentException if any argument is either NaN or infinite
      */
     public void square(double x, double y, double halfLength) {
-        validate(x, "x");
-        validate(y, "y");
-        validate(halfLength, "halfLength");
-        validateNonnegative(halfLength, "half length");
-
-        double xs = scaleX(x);
-        double ys = scaleY(y);
-        double ws = factorX(2*halfLength);
-        double hs = factorY(2*halfLength);
-        if (ws <= 1 && hs <= 1) pixel(x, y);
-        else offscreen.draw(new Rectangle2D.Double(xs - ws/2, ys - hs/2, ws, hs));
-        draw();
+        rectangle(x, y, halfLength, halfLength);
     }
 
     /**
@@ -980,20 +1137,8 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      * @throws IllegalArgumentException if any argument is either NaN or infinite
      */
     public void filledSquare(double x, double y, double halfLength) {
-        validate(x, "x");
-        validate(y, "y");
-        validate(halfLength, "halfLength");
-        validateNonnegative(halfLength, "half length");
-
-        double xs = scaleX(x);
-        double ys = scaleY(y);
-        double ws = factorX(2*halfLength);
-        double hs = factorY(2*halfLength);
-        if (ws <= 1 && hs <= 1) pixel(x, y);
-        else offscreen.fill(new Rectangle2D.Double(xs - ws/2, ys - hs/2, ws, hs));
-        draw();
+        filledRectangle(x, y, halfLength, halfLength);
     }
-
 
     /**
      * Draws a rectangle of the specified size, centered at (<em>x</em>, <em>y</em>).
@@ -1008,16 +1153,16 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     public void rectangle(double x, double y, double halfWidth, double halfHeight) {
         validate(x, "x");
         validate(y, "y");
-        validate(halfWidth, "halfWidth");
-        validate(halfHeight, "halfHeight");
-        validateNonnegative(halfWidth, "half width");
-        validateNonnegative(halfHeight, "half height");
+        validate(halfWidth, "halfLength or halfWidth");
+        validate(halfHeight, "halfLength or halfHeight");
+        validateNonnegative(halfWidth, "half length or half width");
+        validateNonnegative(halfHeight, "half length or height");
 
         double xs = scaleX(x);
         double ys = scaleY(y);
         double ws = factorX(2*halfWidth);
         double hs = factorY(2*halfHeight);
-        if (ws <= 1 && hs <= 1) pixel(x, y);
+        if (usePixelForOutline(ws, hs)) pixel(x, y);
         else offscreen.draw(new Rectangle2D.Double(xs - ws/2, ys - hs/2, ws, hs));
         draw();
     }
@@ -1039,6 +1184,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         validate(halfHeight, "halfHeight");
         validateNonnegative(halfWidth, "half width");
         validateNonnegative(halfHeight, "half height");
+        if (halfWidth == 0.0 || halfHeight == 0.0) return;
 
         double xs = scaleX(x);
         double ys = scaleY(y);
@@ -1124,19 +1270,22 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     ***************************************************************************/
 
     // get an image from the given filename
+    // Use ImageIcon instead of ImageIO.read() to take advantage of image
+    // caching, which is especially important for animations.
+    // ImageIcon supports PNG, JPEG, and GIF, but not BMP or TIFF.
     private static Image getImage(String filename) {
         if (filename == null) throw new IllegalArgumentException();
 
         // to read from file
-        ImageIcon icon = new ImageIcon(filename);
+        Image image = loadImage(new ImageIcon(filename));
 
         // try to read from URL
-        if (icon.getImageLoadStatus() != MediaTracker.COMPLETE) {
+        if (image == null) {
             try {
                 URI uri = new URI(filename);
                 if (uri.isAbsolute()) {
                     URL url = uri.toURL();
-                    icon = new ImageIcon(url);
+                    image = loadImage(new ImageIcon(url));
                 }
             }
             catch (MalformedURLException | URISyntaxException e) {
@@ -1145,25 +1294,52 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         }
 
         // in case file is inside a .jar (classpath relative to Draw)
-        if (icon.getImageLoadStatus() != MediaTracker.COMPLETE) {
+        if (image == null) {
             URL url = Draw.class.getResource(filename);
             if (url != null)
-                icon = new ImageIcon(url);
+                image = loadImage(new ImageIcon(url));
         }
 
         // in case file is inside a .jar (classpath relative to root of jar)
-        if (icon.getImageLoadStatus() != MediaTracker.COMPLETE) {
+        if (image == null) {
             URL url = Draw.class.getResource("/" + filename);
             if (url == null) throw new IllegalArgumentException("could not read image: '" + filename + "'");
-            icon = new ImageIcon(url);
+            image = loadImage(new ImageIcon(url));
         }
 
-        return icon.getImage();
+        if (image == null) {
+            throw new IllegalArgumentException("could not read image: '" + filename + "'");
+        }
+        return image;
     }
+
+    // Java can cache a failed image load; reset it so a later call can retry.
+    private static Image loadImage(ImageIcon icon) {
+        int status = icon.getImageLoadStatus();
+        if (status == MediaTracker.COMPLETE) return icon.getImage();
+        if (status == MediaTracker.ERRORED || status == MediaTracker.ABORTED) {
+            icon.getImage().flush();
+        }
+        return null;
+    }
+
+    // draw the image centered at (xs, ys), rotated by the specified
+    // number of degrees, and scaled to the specified width and height
+    private void drawPicture(Image image, double xs, double ys,
+                                    double ws, double hs, double degrees) {
+        AffineTransform transform = new AffineTransform();
+        transform.translate(xs, ys);
+        transform.rotate(Math.toRadians(-degrees));
+        transform.translate(-ws / 2.0, -hs / 2.0);
+        transform.scale(ws / image.getWidth(null), hs / image.getHeight(null));
+        offscreen.drawImage(image, transform, null);
+        draw();
+    }
+
 
     /**
      * Draws the specified image centered at (<em>x</em>, <em>y</em>).
-     * The supported image formats are typically JPEG, PNG, GIF, TIFF, and BMP.
+     * The supported image formats are typically JPEG, PNG, and GIF.
      * As an optimization, the picture is cached, so there is no performance
      * penalty for redrawing the same image multiple times (e.g., in an animation).
      * However, if you change the picture file after drawing it, subsequent
@@ -1185,16 +1361,13 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         double ys = scaleY(y);
         int ws = image.getWidth(null);
         int hs = image.getHeight(null);
-        if (ws < 0 || hs < 0) throw new IllegalArgumentException("image " + filename + " is corrupt");
-
-        offscreen.drawImage(image, (int) Math.round(xs - ws/2.0), (int) Math.round(ys - hs/2.0), null);
-        draw();
+        drawPicture(image, xs, ys, ws, hs, 0.0);
     }
 
     /**
      * Draws the specified image centered at (<em>x</em>, <em>y</em>),
      * rotated given number of degrees.
-     * The supported image formats are typically JPEG, PNG, GIF, TIFF, and BMP.
+     * The supported image formats are typically JPEG, PNG, and GIF.
      *
      * @param  x the center <em>x</em>-coordinate of the image
      * @param  y the center <em>y</em>-coordinate of the image
@@ -1215,25 +1388,19 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         double ys = scaleY(y);
         int ws = image.getWidth(null);
         int hs = image.getHeight(null);
-        if (ws < 0 || hs < 0) throw new IllegalArgumentException("image " + filename + " is corrupt");
-
-        offscreen.rotate(Math.toRadians(-degrees), xs, ys);
-        offscreen.drawImage(image, (int) Math.round(xs - ws/2.0), (int) Math.round(ys - hs/2.0), null);
-        offscreen.rotate(Math.toRadians(+degrees), xs, ys);
-
-        draw();
+        drawPicture(image, xs, ys, ws, hs, degrees);
     }
 
     /**
      * Draws the specified image centered at (<em>x</em>, <em>y</em>),
      * rescaled to the specified bounding box.
-     * The supported image formats are typically JPEG, PNG, GIF, TIFF, and BMP.
+     * The supported image formats are typically JPEG, PNG, and GIF.
      *
      * @param  x the center <em>x</em>-coordinate of the image
      * @param  y the center <em>y</em>-coordinate of the image
      * @param  filename the name of the image/picture, e.g., "ball.gif"
-     * @param  scaledWidth the width of the scaled image (in screen coordinates)
-     * @param  scaledHeight the height of the scaled image (in screen coordinates)
+     * @param  scaledWidth the width of the scaled image in user coordinates
+     * @param  scaledHeight the height of the scaled image in user coordinates
      * @throws IllegalArgumentException if either {@code scaledWidth}
      *         or {@code scaledHeight} is negative
      * @throws IllegalArgumentException if the image filename is invalid
@@ -1250,32 +1417,28 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         validateNonnegative(scaledHeight, "scaled height");
 
         Image image = getImage(filename);
+        if (scaledWidth == 0.0 || scaledHeight == 0.0) return;
         double xs = scaleX(x);
         double ys = scaleY(y);
         double ws = factorX(scaledWidth);
         double hs = factorY(scaledHeight);
-        if (ws < 0 || hs < 0) throw new IllegalArgumentException("image " + filename + " is corrupt");
-        if (ws <= 1 && hs <= 1) pixel(x, y);
-        else {
-            offscreen.drawImage(image, (int) Math.round(xs - ws/2.0),
-                                       (int) Math.round(ys - hs/2.0),
-                                       (int) Math.round(ws),
-                                       (int) Math.round(hs), null);
-        }
-        draw();
+        if (ws < 1) ws = 1;
+        if (hs < 1) hs = 1;
+        drawPicture(image, xs, ys, ws, hs, 0.0);
     }
 
 
     /**
-     * Draws the specified image centered at (<em>x</em>, <em>y</em>), rotated
-     * given number of degrees, and rescaled to the specified bounding box.
-     * The supported image formats are typically JPEG, PNG, GIF, TIFF, and BMP.
+     * Scales the image to the specified width and height, then rotates it
+     * counterclockwise by the specified number of degrees about its center
+     * (<em>x</em>, <em>y</em>).
+     * The supported image formats are typically JPEG, PNG, and GIF.
      *
      * @param  x the center <em>x</em>-coordinate of the image
      * @param  y the center <em>y</em>-coordinate of the image
      * @param  filename the name of the image/picture, e.g., "ball.gif"
-     * @param  scaledWidth the width of the scaled image (in screen coordinates)
-     * @param  scaledHeight the height of the scaled image (in screen coordinates)
+     * @param  scaledWidth the width of the scaled image in user coordinates
+     * @param  scaledHeight the height of the scaled image in user coordinates
      * @param  degrees is the number of degrees to rotate counterclockwise
      * @throws IllegalArgumentException if either {@code scaledWidth}
      *         or {@code scaledHeight} is negative
@@ -1292,21 +1455,15 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         validateNonnegative(scaledHeight, "scaled height");
 
         Image image = getImage(filename);
+        if (scaledWidth == 0.0 || scaledHeight == 0.0) return;
         double xs = scaleX(x);
         double ys = scaleY(y);
         double ws = factorX(scaledWidth);
         double hs = factorY(scaledHeight);
-        if (ws < 0 || hs < 0) throw new IllegalArgumentException("image " + filename + " is corrupt");
-        if (ws <= 1 && hs <= 1) pixel(x, y);
+        if (ws < 1) ws = 1;
+        if (hs < 1) hs = 1;
 
-        offscreen.rotate(Math.toRadians(-degrees), xs, ys);
-        offscreen.drawImage(image, (int) Math.round(xs - ws/2.0),
-                                   (int) Math.round(ys - hs/2.0),
-                                   (int) Math.round(ws),
-                                   (int) Math.round(hs), null);
-        offscreen.rotate(Math.toRadians(+degrees), xs, ys);
-
-        draw();
+        drawPicture(image, xs, ys, ws, hs, degrees);
     }
 
 
@@ -1324,18 +1481,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      * @throws IllegalArgumentException if {@code x} or {@code y} is either NaN or infinite
      */
     public void text(double x, double y, String text) {
-        validate(x, "x");
-        validate(y, "y");
-        validateNotNull(text, "text");
-
-        offscreen.setFont(font);
-        FontMetrics metrics = offscreen.getFontMetrics();
-        double xs = scaleX(x);
-        double ys = scaleY(y);
-        int ws = metrics.stringWidth(text);
-        int hs = metrics.getDescent();
-        offscreen.drawString(text, (float) (xs - ws/2.0), (float) (ys + hs));
-        draw();
+        text(x, y, text, 0.0);
     }
 
     /**
@@ -1356,9 +1502,21 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
 
         double xs = scaleX(x);
         double ys = scaleY(y);
-        offscreen.rotate(Math.toRadians(-degrees), xs, ys);
-        text(x, y, text);
-        offscreen.rotate(Math.toRadians(+degrees), xs, ys);
+
+        // rotate a copy of the graphics context so other drawing is unaffected
+        Graphics2D g = (Graphics2D) offscreen.create();
+        try {
+            g.rotate(Math.toRadians(-degrees), xs, ys);
+            g.setFont(font);
+            FontMetrics metrics = g.getFontMetrics();
+            int ws = metrics.stringWidth(text);
+            double hs = (metrics.getAscent() - metrics.getDescent()) / 2.0;
+            g.drawString(text, (float) (xs - ws/2.0), (float) (ys + hs));
+        }
+        finally {
+            g.dispose();
+        }
+        draw();
     }
 
     /**
@@ -1378,8 +1536,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         FontMetrics metrics = offscreen.getFontMetrics();
         double xs = scaleX(x);
         double ys = scaleY(y);
-        // int ws = metrics.stringWidth(text);
-        int hs = metrics.getDescent();
+        double hs = (metrics.getAscent() - metrics.getDescent()) / 2.0;
         offscreen.drawString(text, (float) xs, (float) (ys + hs));
         draw();
     }
@@ -1403,7 +1560,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         double xs = scaleX(x);
         double ys = scaleY(y);
         int ws = metrics.stringWidth(text);
-        int hs = metrics.getDescent();
+        double hs = (metrics.getAscent() - metrics.getDescent()) / 2.0;
         offscreen.drawString(text, (float) (xs - ws), (float) (ys + hs));
         draw();
     }
@@ -1417,6 +1574,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      */
     @Deprecated
     public void show(int t) {
+        validateNonnegative(t, "t");
         show();
         pause(t);
         enableDoubleBuffering();
@@ -1424,15 +1582,19 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
 
     /**
      * Pause for t milliseconds. This method is intended to support computer animations.
+     * If interrupted, this method returns early and restores the
+     * current thread's interrupt status.
      * @param t number of milliseconds
      * @throws IllegalArgumentException if {@code t} is negative
      */
     public void pause(int t) {
+        validateNonnegative(t, "t");
+
         try {
             Thread.sleep(t);
         }
         catch (InterruptedException e) {
-            System.out.println("Error sleeping");
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -1441,16 +1603,19 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      * this method unless double buffering is enabled.
      */
     public void show() {
-        onscreen.setBackground(backgroundColor);
-        onscreen.clearRect(0, 0, 2*width, 2*height);
-        onscreen.drawImage(offscreenImage, 0, 0, null);
-
-        // make frame visible upon first call to show()
-        if (frame.isVisible() != isJFrameVisible) {
-            frame.setVisible(isJFrameVisible);
+        // Do not change the frame while Swing is painting it or save() is copying it.
+        synchronized (onscreenImage) {
+            onscreen.drawImage(offscreenImage, 0, 0, null);
         }
+        updateWindowVisibility();
+        draw.repaint();
+    }
 
-        frame.repaint();
+    // Update the built-in window only if it still contains the canvas.
+    private void updateWindowVisibility() {
+        if (frame.isVisible() != isJFrameVisible) {
+            setVisible(isJFrameVisible);
+        }
     }
 
     // draw onscreen if defer is false
@@ -1469,53 +1634,84 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     }
 
     /**
-     * Disable double buffering. All subsequent calls to
-     * drawing methods such as {@code line()}, {@code circle()},
-     * and {@code square()} will be displayed on screen when called.
-     * This is the default.
+     * Disables double buffering. Subsequent drawing commands
+     * automatically display the updated canvas. This is the default.
+     * Disabling double buffering does not display pending changes.
+     * Call {@link #show()} to display them.
      */
     public void disableDoubleBuffering() {
         defer = false;
     }
 
-    /**
-     * Saves the drawing to a file in a supported file format
-     * (typically JPEG, PNG, GIF, TIFF, and BMP).
-     * The filetype extension must be {@code .jpg}, {@code .png}, {@code .gif},
-     * {@code .bmp}, or {@code .tif}.
+   /**
+     * Saves the drawing in the format specified by the filename extension.
+     * For example, use {@code drawing.jpg} for JPEG, {@code drawing.png}
+     * for PNG, or {@code drawing.gif} for GIF.
+     * If double buffering is enabled, this method saves the onscreen buffer.
+     * Call {@link #show()} first to include any pending changes.
+     * <p>
+     * GIF supports only fully transparent and fully opaque pixels.
+     * When saving as GIF, partially transparent pixels may become
+     * fully transparent, causing thin lines and other details to disappear.
+     * Use PNG to preserve partial transparency.
+     * <p>
+     * The saved image has twice the width and twice the height of the canvas
+     * in pixels. For example, a 512-by-512 canvas produces a 1024-by-1024 image.
+     * To redraw a saved JPEG, PNG, or GIF image on the entire canvas with
+     * the default scales, use {@code picture(0.5, 0.5, filename, 1.0, 1.0)}.
      *
      * @param  filename the name of the file
      * @throws IllegalArgumentException if {@code filename} is {@code null}
      * @throws IllegalArgumentException if {@code filename} is the empty string
      * @throws IllegalArgumentException if {@code filename} has invalid filetype extension
+     * @throws IllegalArgumentException if {@code filename} denotes a directory
      * @throws IllegalArgumentException if cannot write the file {@code filename}
      */
     public void save(String filename) {
         validateNotNull(filename, "filename");
-        if (filename.length() == 0) {
+        if (filename.isEmpty()) {
             throw new IllegalArgumentException("argument to save() is the empty string");
         }
 
         File file = new File(filename);
-        String suffix = filename.substring(filename.lastIndexOf('.') + 1);
-        if (!filename.contains(".") || suffix.length() == 0) {
+        if (file.isDirectory()) throw new IllegalArgumentException("file is a directory: " + file);
+        String name = file.getName();
+        int dot = name.lastIndexOf('.');
+        if (dot == -1 || dot == name.length() - 1) {
             throw new IllegalArgumentException("the filename '" + filename + "' has no file extension, such as .jpg or .png");
+        }
+        String suffix = name.substring(dot + 1);
+
+
+        // Copy one complete frame, then release the lock before writing to disk.
+        BufferedImage image = onscreenImage;
+        int w = image.getWidth();
+        int h = image.getHeight();
+        BufferedImage snapshot = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        synchronized (image) {
+            image.copyData(snapshot.getRaster());
         }
 
         try {
             // if the file format supports transparency (such as PNG or GIF)
-            if (ImageIO.write(onscreenImage, suffix, file)) return;
+            if (ImageIO.write(snapshot, suffix, file)) return;
 
             // if the file format does not support transparency (such as JPEG or BMP)
-            BufferedImage saveImage = new BufferedImage(2*width, 2*height, BufferedImage.TYPE_INT_RGB);
-            saveImage.createGraphics().drawImage(onscreenImage, 0, 0, Color.WHITE, null);
+            BufferedImage saveImage = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = saveImage.createGraphics();
+            try {
+                g.drawImage(snapshot, 0, 0, Color.WHITE, null);
+            }
+            finally {
+                g.dispose();
+            }
             if (ImageIO.write(saveImage, suffix, file)) return;
 
             // failed to save the file; probably wrong format
-            throw new IllegalArgumentException("the filetype '" + suffix + "' is not supported");
+            throw new IllegalArgumentException("The filetype '" + suffix + "' is not supported");
         }
         catch (IOException e) {
-            throw new IllegalArgumentException("could not write the file + " + filename, e);
+            throw new IllegalArgumentException("could not write file '" + filename + "'", e);
         }
     }
 
@@ -1545,16 +1741,17 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     ***************************************************************************/
 
     /**
-     * Adds a {@link DrawListener} to listen to keyboard and mouse events.
+     * Adds a listener for keyboard, mouse, and timer events.
+     * Mouse callbacks are triggered only by the left mouse button.
      *
-     * @param listener the {\tt DrawListener} argument
+     * @param listener the listener to add
+     * @throws IllegalArgumentException if {@code listener} is {@code null}
      */
     public void addListener(DrawListener listener) {
-        // ensure there is a window for listening to events
-        show();
+        validateNotNull(listener, "listener");
         listeners.add(listener);
+        updateWindowVisibility();
     }
-
 
 
 
@@ -1563,28 +1760,14 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     ***************************************************************************/
 
     /**
-     * Returns true if the mouse is being pressed.
+     * Returns true if any mouse button is currently pressed.
      *
-     * @return {@code true} if the mouse is being pressed;
+     * @return {@code true} if any mouse button is currently pressed;
      *         {@code false} otherwise
      */
     public boolean isMousePressed() {
         synchronized (mouseLock) {
-            return isMousePressed;
-        }
-    }
-
-    /**
-     * Returns true if the mouse is being pressed.
-     *
-     * @return {@code true} if the mouse is being pressed;
-     *         {@code false} otherwise
-     * @deprecated replaced by {@link #isMousePressed()}
-     */
-    @Deprecated
-    public boolean mousePressed() {
-        synchronized (mouseLock) {
-            return isMousePressed;
+            return !mouseButtonsDown.isEmpty();
         }
     }
 
@@ -1594,7 +1777,8 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      */
     public double mouseX() {
         synchronized (mouseLock) {
-            return mouseX;
+            if (mousePosition == null) return 0.0;
+            return userX(mousePosition.x);
         }
     }
 
@@ -1605,7 +1789,8 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      */
     public double mouseY() {
         synchronized (mouseLock) {
-            return mouseY;
+            if (mousePosition == null) return 0.0;
+            return userY(mousePosition.y);
         }
     }
 
@@ -1616,7 +1801,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      */
     @Override
     public void mouseEntered(MouseEvent event) {
-        // this body is intentionally left empty
+        mouseMoved(event);
     }
 
     /**
@@ -1624,7 +1809,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      */
     @Override
     public void mouseExited(MouseEvent event) {
-        // this body is intentionally left empty
+        mouseMoved(event);
     }
 
     /**
@@ -1632,16 +1817,16 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      */
     @Override
     public void mousePressed(MouseEvent event) {
+        double x, y;
         synchronized (mouseLock) {
-            mouseX = userX(event.getX());
-            mouseY = userY(event.getY());
-            isMousePressed = true;
+            mousePosition = event.getPoint();
+            mouseButtonsDown.add(event.getButton());
+            if (event.getButton() != MouseEvent.BUTTON1) return;
+            x = userX(event.getX());
+            y = userY(event.getY());
         }
-        if (event.getButton() == MouseEvent.BUTTON1) {
-            for (DrawListener listener : listeners)
-                listener.mousePressed(userX(event.getX()), userY(event.getY()));
-        }
-
+        for (DrawListener listener : listeners)
+            listener.mousePressed(x, y);
     }
 
     /**
@@ -1649,13 +1834,16 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      */
     @Override
     public void mouseReleased(MouseEvent event) {
+        double x, y;
         synchronized (mouseLock) {
-            isMousePressed = false;
+            mousePosition = event.getPoint();
+            mouseButtonsDown.remove(event.getButton());
+            if (event.getButton() != MouseEvent.BUTTON1) return;
+            x = userX(event.getX());
+            y = userY(event.getY());
         }
-        if (event.getButton() == MouseEvent.BUTTON1) {
-            for (DrawListener listener : listeners)
-                listener.mouseReleased(userX(event.getX()), userY(event.getY()));
-        }
+        for (DrawListener listener : listeners)
+            listener.mouseReleased(x, y);
     }
 
     /**
@@ -1663,25 +1851,30 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
      */
     @Override
     public void mouseClicked(MouseEvent event) {
-        if (event.getButton() == MouseEvent.BUTTON1) {
-            for (DrawListener listener : listeners)
-                listener.mouseClicked(userX(event.getX()), userY(event.getY()));
+        if (event.getButton() != MouseEvent.BUTTON1) return;
+        double x, y;
+        synchronized (mouseLock) {
+            x = userX(event.getX());
+            y = userY(event.getY());
         }
+        for (DrawListener listener : listeners)
+            listener.mouseClicked(x, y);
     }
-
 
     /**
      * This method cannot be called directly.
      */
     @Override
-    public void mouseDragged(MouseEvent event)  {
+    public void mouseDragged(MouseEvent event) {
+        double x, y;
         synchronized (mouseLock) {
-            mouseX = userX(event.getX());
-            mouseY = userY(event.getY());
+            mousePosition = event.getPoint();
+            if (!SwingUtilities.isLeftMouseButton(event)) return;
+            x = userX(event.getX());
+            y = userY(event.getY());
         }
-        // doesn't seem to work if a button is specified
         for (DrawListener listener : listeners)
-            listener.mouseDragged(userX(event.getX()), userY(event.getY()));
+            listener.mouseDragged(x, y);
     }
 
     /**
@@ -1690,8 +1883,10 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     @Override
     public void mouseMoved(MouseEvent event) {
         synchronized (mouseLock) {
-            mouseX = userX(event.getX());
-            mouseY = userY(event.getY());
+            // An ordinary mouse move implies that no button is down.
+            if (event.getID() == MouseEvent.MOUSE_MOVED) mouseButtonsDown.clear();
+
+            mousePosition = event.getPoint();
         }
     }
 
@@ -1701,9 +1896,12 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     ***************************************************************************/
 
     /**
-     * Returns true if the user has typed a key.
+     * Returns true if a typed character is waiting to be read.
+     * Each typed character remains in the queue until a call to
+     * {@link #nextKeyTyped()} removes it, even if a listener has
+     * already received it via {@link DrawListener#keyTyped(char)}.
      *
-     * @return {@code true} if the user has typed a key; {@code false} otherwise
+     * @return {@code true} if the queue is nonempty; {@code false} otherwise
      */
     public boolean hasNextKeyTyped() {
         synchronized (keyLock) {
@@ -1712,9 +1910,10 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     }
 
     /**
-     * The next key typed by the user.
+     * Removes and returns the next typed character in the queue.
      *
-     * @return the next key typed by the user
+     * @return the next typed character
+     * @throws java.util.NoSuchElementException if the queue is empty
      */
     public char nextKeyTyped() {
         synchronized (keyLock) {
@@ -1786,26 +1985,53 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
     *  Timer events.
     ***************************************************************************/
 
-   /**
-     * Sets a timer that calls update() method a specified number of times
-     * per second.
+    /**
+     * Sets a timer that calls {@code update()} approximately the specified
+     * number of times per second.
      * <p>
-     * @param  callsPerSecond calls per second
+     * Disposing of the built-in drawing window stops the timer.
+     * If you embed the canvas in another GUI using {@link #getJLabel()},
+     * call {@link #disableTimer()} when the enclosing window is disposed.
+     * Otherwise, the timer can keep the program running.
+     *
+     * @param callsPerSecond the requested number of calls per second
+     * @throws IllegalArgumentException if {@code callsPerSecond} is nonpositive
+     *         or if the interval rounds to zero milliseconds
      */
-    public void enableTimer(int callsPerSecond) {
+    public synchronized void enableTimer(int callsPerSecond) {
+        if (callsPerSecond <= 0) {
+            throw new IllegalArgumentException("calls per second must be positive");
+        }
+        long period = Math.round(1000.0 / callsPerSecond);
+        if (period == 0) {
+            throw new IllegalArgumentException("timer period rounds to zero milliseconds");
+        }
+
         disableTimer();
         timer = new Timer();
-        timer.schedule(new MyTimerTask(), 0, (int) Math.round(1000.0 / callsPerSecond));
+        timerTask = new MyTimerTask();
+        timer.schedule(timerTask, 0, period);
     }
 
-    public void disableTimer() {
+    /**
+     * Disables the timer. An update already in progress may
+     * continue until it completes.
+     */
+    public synchronized void disableTimer() {
+        timerTask = null;
         if (timer != null) timer.cancel();
     }
 
     private class MyTimerTask extends TimerTask {
         public void run() {
-            for (DrawListener listener : listeners)
-                listener.update();
+            // finish the previous update before starting one on a new timer
+            synchronized (updateLock) {
+                for (DrawListener listener : listeners) {
+                    // a previous listener may have stopped or replaced the timer
+                    if (this != timerTask) return;
+                    listener.update();
+                }
+            }
         }
     }
 
@@ -1834,12 +2060,18 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
 
         public synchronized void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            g2.setRenderingHint(RenderingHints.KEY_RENDERING,     RenderingHints.VALUE_RENDER_QUALITY);
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,  RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.scale(0.5, 0.5);
-            super.paintIcon(c, g2, x * 2, y * 2);
-            g2.dispose();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g2.setRenderingHint(RenderingHints.KEY_RENDERING,     RenderingHints.VALUE_RENDER_QUALITY);
+                // g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,  RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.scale(0.5, 0.5);
+                synchronized (getImage()) {
+                    super.paintIcon(c, g2, x * 2, y * 2);
+                }
+            }
+            finally {
+                g2.dispose();
+            }
         }
     }
 
@@ -1857,7 +2089,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         draw1.filledSquare(0.8, 0.8, 0.2);
         draw1.circle(0.8, 0.2, 0.2);
         draw1.setPenColor(Draw.MAGENTA);
-        draw1.setPenRadius(0.02);
+        draw1.setPenRadius(0.01);
         draw1.arc(0.8, 0.2, 0.1, 200, 45);
 
 
@@ -1866,7 +2098,7 @@ public final class Draw implements ActionListener, MouseListener, MouseMotionLis
         draw2.setCanvasSize(900, 200);
         draw2.setTitle("Test client 2");
         // draw a blue diamond
-        draw2.setPenRadius();
+        draw2.resetPenRadius();
         draw2.setPenColor(Draw.BLUE);
         double[] x = { 0.1, 0.2, 0.3, 0.2 };
         double[] y = { 0.2, 0.3, 0.2, 0.1 };

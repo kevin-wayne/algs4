@@ -1,8 +1,9 @@
 /******************************************************************************
  *  Compilation:  javac AcyclicSP.java
- *  Execution:    java AcyclicSP V E
- *  Dependencies: EdgeWeightedDigraph.java DirectedEdge.java Topological.java
+ *  Execution:    java AcyclicSP filename.txt s
+ *  Dependencies: EdgeWeightedDigraph.java DirectedEdge.java TopologicalX.java
  *  Data files:   https://algs4.cs.princeton.edu/44sp/tinyEWDAG.txt
+ *                Stack.java In.java StdOut.java
  *
  *  Computes shortest paths in an edge-weighted acyclic digraph.
  *
@@ -23,23 +24,27 @@ package edu.princeton.cs.algs4;
 /**
  *  The {@code AcyclicSP} class represents a data type for solving the
  *  single-source shortest paths problem in edge-weighted directed acyclic
- *  graphs (DAGs). The edge weights can be positive, negative, or zero.
+ *  graphs (DAGs). The edge weights must be finite and can be positive,
+ *  negative, or zero.
  *  <p>
- *  This implementation uses a topological-sort based algorithm.
+ *  This implementation uses a nonrecursive topological-sort based algorithm.
  *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time in the
  *  worst case, where <em>V</em> is the number of vertices and
  *  <em>E</em> is the number of edges.
- *  Each instance method takes &Theta;(1) time.
+ *  The {@code pathTo()} method takes time proportional to the number of
+ *  vertices in the returned path, or constant time if no path exists.
+ *  Each other instance method takes constant time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the
  *  edge-weighted digraph).
  *  <p>
  *  This correctly computes shortest paths if all arithmetic performed is
  *  without floating-point rounding error or arithmetic overflow.
- *  This is the case if all edge weights are integers and if none of the
- *  intermediate results exceeds 2<sup>52</sup>. Since all intermediate
- *  results are sums of edge weights, they are bounded by <em>V C</em>,
- *  where <em>V</em> is the number of vertices and <em>C</em> is the maximum
- *  absolute value of any edge weight.
+ *  A sufficient condition is that all edge weights are integers and
+ *  every finite intermediate path sum has absolute value at most
+ *  2<sup>52</sup>. Since the digraph is acyclic, the absolute value
+ *  of each such sum is bounded by <em>V C</em>, where <em>V</em> is
+ *  the number of vertices and <em>C</em> is the maximum absolute
+ *  value of any edge weight.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/44sp">Section 4.4</a> of
@@ -59,12 +64,14 @@ public class AcyclicSP {
      * @param digraph the acyclic digraph
      * @param s the source vertex
      * @throws IllegalArgumentException if the digraph is not acyclic
+     * @throws IllegalArgumentException if an edge weight is infinite
      * @throws IllegalArgumentException unless {@code 0 <= s < V}
      */
     public AcyclicSP(EdgeWeightedDigraph digraph, int s) {
         distTo = new double[digraph.V()];
         edgeTo = new DirectedEdge[digraph.V()];
 
+        validateEdgeWeights(digraph);
         validateVertex(s);
 
         for (int v = 0; v < digraph.V(); v++)
@@ -72,7 +79,7 @@ public class AcyclicSP {
         distTo[s] = 0.0;
 
         // visit vertices in topological order
-        Topological topological = new Topological(digraph);
+        TopologicalX topological = new TopologicalX(digraph);
         if (!topological.hasOrder())
             throw new IllegalArgumentException("Digraph is not acyclic.");
         for (int v : topological.order()) {
@@ -136,6 +143,17 @@ public class AcyclicSP {
         int V = distTo.length;
         if (v < 0 || v >= V)
             throw new IllegalArgumentException("vertex " + v + " is not between 0 and " + (V-1));
+    }
+
+    // throw an IllegalArgumentException if any edge weight is infinite
+    private static void validateEdgeWeights(EdgeWeightedDigraph digraph) {
+        for (int v = 0; v < digraph.V(); v++) {
+            for (DirectedEdge e : digraph.adj(v)) {
+                if (!Double.isFinite(e.weight())) {
+                    throw new IllegalArgumentException("edge " + e + " must have finite weight");
+                }
+            }
+	}
     }
 
     /**

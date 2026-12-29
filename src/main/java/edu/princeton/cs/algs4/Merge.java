@@ -32,6 +32,8 @@ package edu.princeton.cs.algs4;
  *  take constant time). It makes between
  *  ~ &frac12; <em>n</em> log<sub>2</sub> <em>n</em> and
  *  ~ 1 <em>n</em> log<sub>2</sub> <em>n</em> compares.
+ *  With assertions enabled, checking that the subarrays are sorted
+ *  adds ~ 2 <em>n</em> log<sub>2</sub> <em>n</em> compares.
  *  <p>
  *  This sorting algorithm is stable.
  *  It uses &Theta;(<em>n</em>) extra memory (not including the input array).

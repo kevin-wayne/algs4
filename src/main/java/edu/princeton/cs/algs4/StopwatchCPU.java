@@ -1,14 +1,10 @@
 /******************************************************************************
  *  Compilation:  javac StopwatchCPU.java
- *  Execution:    java StopwatchCPU n
+ *  Execution:    none
  *  Dependencies: none
  *
  *  A version of Stopwatch.java that measures CPU time on a single
  *  core or processor (instead of wall clock time).
- *
- *  % java8 StopwatchCPU 100000000
- *  6.666667e+11 (1.05 seconds)
- *  6.666667e+11 (7.50 seconds)
  *
  ******************************************************************************/
 
@@ -40,7 +36,7 @@ public class StopwatchCPU {
      */
     public StopwatchCPU() {
         threadTimer = ManagementFactory.getThreadMXBean();
-        start = threadTimer.getCurrentThreadCpuTime();
+        start = cpuTime();
     }
 
     /**
@@ -49,42 +45,19 @@ public class StopwatchCPU {
      * @return elapsed CPU time (in seconds) since the stopwatch was created
      */
     public double elapsedTime() {
-        long now = threadTimer.getCurrentThreadCpuTime();
+        long now = cpuTime();
         return (now - start) / NANOSECONDS_PER_SECOND;
     }
 
-    /**
-     * Unit tests the {@code StopwatchCPU} data type.
-     * Takes a command-line argument {@code n} and computes the
-     * sum of the square roots of the first {@code n} positive integers,
-     * first using {@code Math.sqrt()}, then using {@code Math.pow()}.
-     * It prints to standard output the sum and the amount of time to
-     * compute the sum. Note that the discrete sum can be approximated by
-     * an integral - the sum should be approximately 2/3 * (n^(3/2) - 1).
-     *
-     * @param args the command-line arguments
-     */
-    public static void main(String[] args) {
-        int n = Integer.parseInt(args[0]);
-
-        // sum of square roots of integers from 1 to n using Math.sqrt(x).
-        StopwatchCPU timer1 = new StopwatchCPU();
-        double sum1 = 0.0;
-        for (int i = 1; i <= n; i++) {
-            sum1 += Math.sqrt(i);
+    // get the CPU time, but throw exception if unavailable
+    private long cpuTime() {
+        long time = threadTimer.getCurrentThreadCpuTime();
+        if (time == -1L) {
+            throw new IllegalStateException("CPU time is unavailable for the current thread");
         }
-        double time1 = timer1.elapsedTime();
-        StdOut.printf("%e (%.2f seconds)\n", sum1, time1);
-
-        // sum of square roots of integers from 1 to n using Math.pow(x, 0.5).
-        StopwatchCPU timer2 = new StopwatchCPU();
-        double sum2 = 0.0;
-        for (int i = 1; i <= n; i++) {
-            sum2 += Math.pow(i, 0.5);
-        }
-        double time2 = timer2.elapsedTime();
-        StdOut.printf("%e (%.2f seconds)\n", sum2, time2);
+        return time;
     }
+
 }
 
 /******************************************************************************

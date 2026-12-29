@@ -15,7 +15,7 @@ import java.awt.Color;
 /**
  *  The {@code Particle} class represents a particle moving in the unit box,
  *  with a given position, velocity, radius, and mass. Methods are provided
- *  for moving the particle and for predicting and resolvling elastic
+ *  for moving the particle and for predicting and resolving elastic
  *  collisions with vertical walls, horizontal walls, and other particles.
  *  This data type is mutable because the position and velocity change.
  *  <p>
@@ -28,6 +28,7 @@ import java.awt.Color;
  */
 public class Particle {
     private static final double INFINITY = Double.POSITIVE_INFINITY;
+    private static final int MAX_TRIALS = 10000;  // attempts per random particle
 
     private double rx, ry;        // position
     private double vx, vy;        // velocity
@@ -47,12 +48,26 @@ public class Particle {
      * @param  radius the radius
      * @param  mass the mass
      * @param  color the color
+     * @throws IllegalArgumentException unless {@code 0 < radius < 0.5}
+     * @throws IllegalArgumentException unless {@code mass} is positive and finite
+     * @throws IllegalArgumentException if {@code vx} or {@code vy} is NaN or infinite
+     * @throws IllegalArgumentException if {@code color} is null
+     * @throws IllegalArgumentException if the particle is not entirely
+     *         within the unit box
      */
     public Particle(double rx, double ry, double vx, double vy, double radius, double mass, Color color) {
-        if (!(radius > 0.0)) throw new IllegalArgumentException("radius must be positive");
-        if (!(mass > 0.0)) throw new IllegalArgumentException("mass must be positive");
-        if (rx - radius < -1.0 || rx + radius > 1.0) throw new IllegalArgumentException("out-of-bounds rx");
-        if (ry - radius < -1.0 || ry + radius > 1.0) throw new IllegalArgumentException("out-of-bounds ry");
+        if (!(radius > 0.0 && radius < 0.5))
+            throw new IllegalArgumentException("radius must be positive and less than 0.5");
+        if (!Double.isFinite(mass) || mass <= 0.0)
+            throw new IllegalArgumentException("mass must be positive and finite");
+        if (!Double.isFinite(vx) || !Double.isFinite(vy))
+            throw new IllegalArgumentException("velocity components must be finite");
+        if (color == null)
+            throw new IllegalArgumentException("color is null");
+        if (!(radius <= rx && rx <= 1.0 - radius))
+            throw new IllegalArgumentException("out-of-bounds rx");
+        if (!(radius <= ry && ry <= 1.0 - radius))
+            throw new IllegalArgumentException("out-of-bounds ry");
         this.vx = vx;
         this.vy = vy;
         this.rx = rx;
@@ -64,15 +79,16 @@ public class Particle {
 
     /**
      * Initializes a particle with a random position and velocity.
-     * The position is uniform in the unit box; the velocity in
-     * either direciton is chosen uniformly at random.
+     * The position is chosen uniformly at random among positions
+     * for which the particle lies entirely within the unit box.
+     * The velocity in either direction is chosen uniformly at random.
      */
     public Particle() {
-        rx     = StdRandom.uniformDouble(0.0, 1.0);
-        ry     = StdRandom.uniformDouble(0.0, 1.0);
+        radius = 0.02;
+        rx     = StdRandom.uniformDouble(radius, 1.0 - radius);
+        ry     = StdRandom.uniformDouble(radius, 1.0 - radius);
         vx     = StdRandom.uniformDouble(-0.005, 0.005);
         vy     = StdRandom.uniformDouble(-0.005, 0.005);
-        radius = 0.02;
         mass   = 0.5;
         color  = Color.BLACK;
     }
@@ -112,11 +128,11 @@ public class Particle {
 
     /**
      * Returns the amount of time for this particle to collide with the specified
-     * particle, assuming no interening collisions.
+     * particle, assuming no intervening collisions.
      *
      * @param  that the other particle
      * @return the amount of time for this particle to collide with the specified
-     *         particle, assuming no interening collisions;
+     *         particle, assuming no intervening collisions;
      *         {@code Double.POSITIVE_INFINITY} if the particles will not collide
      */
     public double timeToHit(Particle that) {
@@ -131,12 +147,18 @@ public class Particle {
         if (dvdv == 0) return INFINITY;
         double drdr = dx*dx + dy*dy;
         double sigma = this.radius + that.radius;
-         double d = (dvdr*dvdr) - dvdv * (drdr - sigma*sigma);
+
         // if (drdr < sigma*sigma) StdOut.println("overlapping particles");
+
+        // particles are touching and approaching each other
+        if (drdr == sigma*sigma && dvdr < 0.0) return 0.0;
+
+
+        double d = (dvdr*dvdr) - dvdv * (drdr - sigma*sigma);
         if (d < 0) return INFINITY;
         double t = -(dvdr + Math.sqrt(d)) / dvdv;
 
-        // should't happen, but seems to be needed for some extreme inputs
+        // shouldn't happen, but seems to be needed for some extreme inputs
         // (floating-point precision when dvdv is close to 0, I think)
         if (t <= 0) return INFINITY;
 
@@ -145,30 +167,30 @@ public class Particle {
 
     /**
      * Returns the amount of time for this particle to collide with a vertical
-     * wall, assuming no interening collisions.
+     * wall, assuming no intervening collisions.
      *
      * @return the amount of time for this particle to collide with a vertical wall,
-     *         assuming no interening collisions;
+     *         assuming no intervening collisions;
      *         {@code Double.POSITIVE_INFINITY} if the particle will not collide
      *         with a vertical wall
      */
     public double timeToHitVerticalWall() {
-        if      (vx > 0) return (1.0 - rx - radius) / vx;
+        if      (vx > 0) return (1.0 - radius - rx) / vx;
         else if (vx < 0) return (radius - rx) / vx;
         else             return INFINITY;
     }
 
     /**
      * Returns the amount of time for this particle to collide with a horizontal
-     * wall, assuming no interening collisions.
+     * wall, assuming no intervening collisions.
      *
      * @return the amount of time for this particle to collide with a horizontal wall,
-     *         assuming no interening collisions;
+     *         assuming no intervening collisions;
      *         {@code Double.POSITIVE_INFINITY} if the particle will not collide
      *         with a horizontal wall
      */
     public double timeToHitHorizontalWall() {
-        if      (vy > 0) return (1.0 - ry - radius) / vy;
+        if      (vy > 0) return (1.0 - radius - ry) / vy;
         else if (vy < 0) return (radius - ry) / vy;
         else             return INFINITY;
     }
@@ -186,7 +208,7 @@ public class Particle {
         double dvx = that.vx - this.vx;
         double dvy = that.vy - this.vy;
         double dvdr = dx*dvx + dy*dvy;             // dv dot dr
-        double dist = this.radius + that.radius;   // distance between particle centers at collison
+        double dist = this.radius + that.radius;   // distance between particle centers at collision
 
         // magnitude of normal force
         double magnitude = 2 * this.mass * that.mass * dvdr / ((this.mass + that.mass) * dist);
@@ -236,6 +258,70 @@ public class Particle {
     public double kineticEnergy() {
         return 0.5 * mass * (vx*vx + vy*vy);
     }
+
+
+    /**
+     * Returns true if the interior of this particle intersects the
+     * interior of the specified particle.
+     * Two particles intersect if the distance between their centers
+     * is strictly less than the sum of their radii.
+     *
+     * @param  that the other particle
+     * @return {@code true} if the two particles intersect;
+     *         {@code false} otherwise
+     * @throws IllegalArgumentException if {@code that} is {@code null}
+     */
+    public boolean intersects(Particle that) {
+        if (that == null) throw new IllegalArgumentException("particle is null");
+        double dx = that.rx - this.rx;
+        double dy = that.ry - this.ry;
+        double sigma = this.radius + that.radius;
+        return dx*dx + dy*dy < sigma*sigma;
+    }
+
+    /**
+     * Returns an array of {@code n} random nonoverlapping particles.
+     * The particles are generated one at a time. Each particle is
+     * generated using the no-argument constructor until it does not
+     * intersect any previously generated particle.
+     *
+     * @param  n the number of particles
+     * @return an array of {@code n} random nonoverlapping particles
+     * @throws IllegalArgumentException if {@code n} is negative
+     * @throws IllegalStateException if a particle cannot be placed
+     *         without overlap after {@value #MAX_TRIALS} trials
+     */
+    public static Particle[] randomParticles(int n) {
+        if (n < 0) throw new IllegalArgumentException("number of particles is negative");
+
+        Particle[] particles = new Particle[n];
+        for (int i = 0; i < n; i++) {
+            for (int trial = 0; trial < MAX_TRIALS; trial++) {
+                Particle p = new Particle();
+
+                // check whether p intersects any previous particle
+                boolean intersects = false;
+                for (int j = 0; j < i; j++) {
+                    if (p.intersects(particles[j])) {
+                        intersects = true;
+                        break;
+                    }
+                }
+
+                if (!intersects) {
+                    particles[i] = p;
+                    break;
+                }
+            }
+
+            if (particles[i] == null) {
+                throw new IllegalStateException("could not place particle " + i
+                                                + " after " + MAX_TRIALS + " trials");
+            }
+        }
+        return particles;
+    }
+
 }
 
 /******************************************************************************

@@ -43,26 +43,26 @@ public class EdgeWeightedDirectedCycle {
     private Stack<DirectedEdge> cycle;    // directed cycle (or null if no such cycle)
 
     /**
-     * Determines whether the edge-weighted digraph {@code G} has a directed cycle and,
+     * Determines whether the edge-weighted digraph has a directed cycle and,
      * if so, finds such a cycle.
-     * @param G the edge-weighted digraph
+     * @param digraph the edge-weighted digraph
      */
-    public EdgeWeightedDirectedCycle(EdgeWeightedDigraph G) {
-        marked  = new boolean[G.V()];
-        onStack = new boolean[G.V()];
-        edgeTo  = new DirectedEdge[G.V()];
-        for (int v = 0; v < G.V(); v++)
-            if (!marked[v]) dfs(G, v);
+    public EdgeWeightedDirectedCycle(EdgeWeightedDigraph digraph) {
+        marked  = new boolean[digraph.V()];
+        onStack = new boolean[digraph.V()];
+        edgeTo  = new DirectedEdge[digraph.V()];
+        for (int v = 0; v < digraph.V(); v++)
+            if (!marked[v]) dfs(digraph, v);
 
-        // check that digraph has a cycle
-        assert check();
+        // check that the reported cycle is valid
+        assert check(digraph);
     }
 
-    // check that algorithm computes either the topological order or finds a directed cycle
-    private void dfs(EdgeWeightedDigraph G, int v) {
+    // run DFS and find a directed cycle (if one exists)
+    private void dfs(EdgeWeightedDigraph digraph, int v) {
         onStack[v] = true;
         marked[v] = true;
-        for (DirectedEdge e : G.adj(v)) {
+        for (DirectedEdge e : digraph.adj(v)) {
             int w = e.to();
 
             // short circuit if directed cycle found
@@ -71,7 +71,7 @@ public class EdgeWeightedDirectedCycle {
             // found new vertex, so recur
             else if (!marked[w]) {
                 edgeTo[w] = e;
-                dfs(G, w);
+                dfs(digraph, w);
             }
 
             // trace back directed cycle
@@ -112,39 +112,37 @@ public class EdgeWeightedDirectedCycle {
     }
 
 
-    // certify that digraph is either acyclic or has a directed cycle
-    private boolean check() {
+    // check that the reported cycle is a simple directed cycle in G
+    private boolean check(EdgeWeightedDigraph G) {
+        if (!hasCycle()) return true;
+        if (cycle.isEmpty()) return false;
 
-        // edge-weighted digraph is cyclic
-        if (hasCycle()) {
-            // verify cycle
-            DirectedEdge first = null, last = null;
-            for (DirectedEdge e : cycle()) {
-                if (first == null) first = e;
-                if (last != null) {
-                    if (last.to() != e.from()) {
-                        System.err.printf("cycle edges %s and %s not incident\n", last, e);
-                        return false;
-                    }
+        boolean[] seen = new boolean[G.V()];
+        DirectedEdge first = null;
+        DirectedEdge last = null;
+        for (DirectedEdge e : cycle()) {
+            if (e == null) return false;
+            int v = e.from();
+            if (v < 0 || v >= G.V()) return false;
+            if (seen[v]) return false;
+            seen[v] = true;
+
+            // check that e is an edge of G
+            boolean found = false;
+            for (DirectedEdge f : G.adj(v)) {
+                if (e == f) {
+                    found = true;
+                    break;
                 }
-                last = e;
             }
+            if (!found) return false;
 
-            // cycle() contains no edges
-            if (first == null || last == null) {
-                System.err.printf("cycle contains no edges\n");
-                return false;
-            }
-
-            // first and last edges in cycle are not incident
-            if (last.to() != first.from()) {
-                System.err.printf("cycle edges %s and %s not incident\n", last, first);
-                return false;
-            }
+            // check that consecutive edges are incident
+            if (first == null) first = e;
+            else if (last.to() != v) return false;
+            last = e;
         }
-
-
-        return true;
+        return last.to() == first.from();
     }
 
     /**
@@ -158,11 +156,20 @@ public class EdgeWeightedDirectedCycle {
         int V = Integer.parseInt(args[0]);
         int E = Integer.parseInt(args[1]);
         int F = Integer.parseInt(args[2]);
-        EdgeWeightedDigraph G = new EdgeWeightedDigraph(V);
-        int[] vertices = new int[V];
-        for (int i = 0; i < V; i++)
-            vertices[i] = i;
-        StdRandom.shuffle(vertices);
+
+        if (V < 0 || E < 0 || F < 0) {
+            throw new IllegalArgumentException("V, E, and F must be nonnegative");
+        }
+        if (V < 2 && E > 0) {
+            throw new IllegalArgumentException("a DAG with an edge needs at least two vertices");
+        }
+        if (V == 0 && F > 0) {
+            throw new IllegalArgumentException("a digraph with an edge needs at least one vertex");
+        }
+
+
+        EdgeWeightedDigraph digraph = new EdgeWeightedDigraph(V);
+        int[] vertices = StdRandom.permutation(V);
         for (int i = 0; i < E; i++) {
             int v, w;
             do {
@@ -170,7 +177,7 @@ public class EdgeWeightedDirectedCycle {
                 w = StdRandom.uniformInt(V);
             } while (v >= w);
             double weight = StdRandom.uniformDouble(0.0, 1.0);
-            G.addEdge(new DirectedEdge(v, w, weight));
+            digraph.addEdge(new DirectedEdge(vertices[v], vertices[w], weight));
         }
 
         // add F extra edges
@@ -178,22 +185,22 @@ public class EdgeWeightedDirectedCycle {
             int v = StdRandom.uniformInt(V);
             int w = StdRandom.uniformInt(V);
             double weight = StdRandom.uniformDouble(0.0, 1.0);
-            G.addEdge(new DirectedEdge(v, w, weight));
+            digraph.addEdge(new DirectedEdge(v, w, weight));
         }
 
-        StdOut.println(G);
+        StdOut.println(digraph);
 
         // find a directed cycle
-        EdgeWeightedDirectedCycle finder = new EdgeWeightedDirectedCycle(G);
+        EdgeWeightedDirectedCycle finder = new EdgeWeightedDirectedCycle(digraph);
         if (finder.hasCycle()) {
-            StdOut.print("Cycle: ");
+            StdOut.print("directed cycle: ");
             for (DirectedEdge e : finder.cycle()) {
                 StdOut.print(e + " ");
             }
             StdOut.println();
         }
 
-        // or give topological sort
+        // no directed cycle
         else {
             StdOut.println("No directed cycle");
         }

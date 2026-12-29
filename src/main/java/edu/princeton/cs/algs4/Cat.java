@@ -46,15 +46,23 @@ public class Cat {
      * Reads in a sequence of text files specified as the first command-line
      * arguments, concatenates them, and writes the results to the file
      * specified as the last command-line argument.
+     * <p>
+     * The output file must be distinct from every input file. If it already
+     * exists, its contents are discarded before any input is read.
      *
      * @param args the command-line arguments
+     * @throws IllegalArgumentException if fewer than two filenames are specified
      */
     public static void main(String[] args) {
+        if (args.length < 2) {
+            throw new IllegalArgumentException("must specify at least one input file and one output file");
+        }
+
         Out out = new Out(args[args.length - 1]);
         for (int i = 0; i < args.length - 1; i++) {
             In in = new In(args[i]);
             String s = in.readAll();
-            out.println(s);
+            out.print(s);
             in.close();
         }
         out.close();

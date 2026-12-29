@@ -95,7 +95,10 @@ public class UF {
      * @throws IllegalArgumentException if {@code n < 0}
      */
     public UF(int n) {
-        if (n < 0) throw new IllegalArgumentException();
+        if (n < 0) {
+            throw new IllegalArgumentException("number of elements must be nonnegative");
+        }
+
         count = n;
         parent = new int[n];
         rank = new byte[n];
@@ -124,7 +127,7 @@ public class UF {
     /**
      * Returns the number of sets.
      *
-     * @return the number of sets (between {@code 1} and {@code n})
+     * @return the number of sets
      */
     public int count() {
         return count;

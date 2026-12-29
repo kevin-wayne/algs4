@@ -39,7 +39,8 @@ package edu.princeton.cs.algs4;
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
  */
-public class Polynomial {
+public class Polynomial implements Comparable<Polynomial> {
+    private final static Polynomial ZERO = new Polynomial(0, 0);
     private int[] coef;   // coefficients p(x) = sum { coef[i] * x^i }
     private int degree;   // degree of polynomial (-1 for the zero polynomial)
 
@@ -85,6 +86,7 @@ public class Polynomial {
      * @return the polynomial whose value is {@code (this(x) + that(x))}
      */
     public Polynomial plus(Polynomial that) {
+        if (that.degree == -1) return this;
         Polynomial poly = new Polynomial(0, Math.max(this.degree, that.degree));
         for (int i = 0; i <= this.degree; i++) poly.coef[i] += this.coef[i];
         for (int i = 0; i <= that.degree; i++) poly.coef[i] += that.coef[i];
@@ -100,6 +102,7 @@ public class Polynomial {
      * @return the polynomial whose value is {@code (this(x) - that(x))}
      */
     public Polynomial minus(Polynomial that) {
+        if (that.degree == -1) return this;
         Polynomial poly = new Polynomial(0, Math.max(this.degree, that.degree));
         for (int i = 0; i <= this.degree; i++) poly.coef[i] += this.coef[i];
         for (int i = 0; i <= that.degree; i++) poly.coef[i] -= that.coef[i];
@@ -116,6 +119,7 @@ public class Polynomial {
      * @return the polynomial whose value is {@code (this(x) * that(x))}
      */
     public Polynomial times(Polynomial that) {
+        if (this.degree == -1 || that.degree == -1) return ZERO;
         Polynomial poly = new Polynomial(0, this.degree + that.degree);
         for (int i = 0; i <= this.degree; i++)
             for (int j = 0; j <= that.degree; j++)
@@ -125,16 +129,18 @@ public class Polynomial {
     }
 
     /**
-     * Returns the composition of this polynomial and the specified
-     * polynomial.
-     * Takes time proportional to the product of the degrees.
+     * Uses Horner's method to compute the composition of this polynomial
+     * and the specified polynomial.
+     * The running time is O(<em>m</em><sup>2</sup> <em>n</em><sup>2</sup>),
+     * where <em>m</em> and <em>n</em> are the degrees of the two
+     * polynomials.
      * (Faster algorithms are known, e.g., via FFT.)
      *
      * @param  that the other polynomial
      * @return the polynomial whose value is {@code (this(that(x)))}
      */
     public Polynomial compose(Polynomial that) {
-        Polynomial poly = new Polynomial(0, 0);
+        Polynomial poly = ZERO;
         for (int i = this.degree; i >= 0; i--) {
             Polynomial term = new Polynomial(this.coef[i], 0);
             poly = term.plus(that.times(poly));
@@ -162,13 +168,27 @@ public class Polynomial {
         return true;
     }
 
+   /**
+     * Returns a hash code for this polynomial.
+     *
+     * @return a hash code for this polynomial
+     */
+    @Override
+    public int hashCode() {
+        int hash = 1;
+        for (int i = 0; i <= degree; i++)
+            hash = 31 * hash + coef[i];
+        return hash;
+    }
+
+
     /**
      * Returns the result of differentiating this polynomial.
      *
      * @return the polynomial whose value is {@code this'(x)}
      */
     public Polynomial differentiate() {
-        if (degree == 0) return new Polynomial(0, 0);
+        if (degree <= 0) return ZERO;
         Polynomial poly = new Polynomial(0, degree - 1);
         poly.degree = degree - 1;
         for (int i = 0; i < degree; i++)
@@ -190,14 +210,14 @@ public class Polynomial {
     }
 
     /**
-     * Compares two polynomials by degree, breaking ties by coefficient of leading term.
+     * Compares this polynomial to the specified polynomial by degree.
+     * If the degrees are equal, compares the coefficients in order from
+     * highest degree to lowest. The first unequal pair determines the order.
      *
-     * @param  that the other point
-     * @return the value {@code 0} if this polynomial is equal to the argument
-     *         polynomial (precisely when {@code equals()} returns {@code true});
-     *         a negative integer if this polynomial is less than the argument
-     *         polynomial; and a positive integer if this polynomial is greater than the
-     *         argument point
+     * @param  that the other polynomial
+     * @return a negative integer, zero, or a positive integer according as
+     *         this polynomial is less than, equal to, or greater than
+     *         the specified polynomial
      */
     public int compareTo(Polynomial that) {
         if (this.degree < that.degree) return -1;
@@ -216,14 +236,16 @@ public class Polynomial {
      */
     @Override
     public String toString() {
-        if      (degree == -1) return "0";
-        else if (degree ==  0) return "" + coef[0];
-        else if (degree ==  1) return coef[1] + "x + " + coef[0];
-        String s = coef[degree] + "x^" + degree;
+        if (degree == -1) return "0";
+        if (degree ==  0) return "" + coef[0];
+
+        String s = coef[degree] + "x";
+        if (degree > 1) s += "^" + degree;
+
         for (int i = degree - 1; i >= 0; i--) {
             if      (coef[i] == 0) continue;
             else if (coef[i]  > 0) s = s + " + " + (coef[i]);
-            else if (coef[i]  < 0) s = s + " - " + (-coef[i]);
+            else if (coef[i]  < 0) s = s + " - " + Math.abs((long) coef[i]);
             if      (i == 1) s = s + "x";
             else if (i >  1) s = s + "x^" + i;
         }
@@ -242,7 +264,7 @@ public class Polynomial {
         Polynomial p2   = new Polynomial(3, 2);
         Polynomial p3   = new Polynomial(1, 0);
         Polynomial p4   = new Polynomial(2, 1);
-        Polynomial p    = p1.plus(p2).plus(p3).plus(p4);   // 4x^3 + 3x^2 + 1
+        Polynomial p    = p1.plus(p2).plus(p3).plus(p4);   // 4x^3 + 3x^2 + 2x + 1
 
         Polynomial q1   = new Polynomial(3, 2);
         Polynomial q2   = new Polynomial(5, 0);

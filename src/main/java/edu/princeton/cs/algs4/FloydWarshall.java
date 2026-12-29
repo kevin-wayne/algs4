@@ -19,26 +19,28 @@ package edu.princeton.cs.algs4;
 
 /**
  *  The {@code FloydWarshall} class represents a data type for solving the
- *  all-pairs shortest paths problem in edge-weighted digraphs with
- *  no negative cycles.
- *  The edge weights can be positive, negative, or zero.
+ *  all-pairs shortest paths problem in edge-weighted digraphs.
+ *  The edge weights must be finite and can be positive, negative, or zero.
  *  This class finds either a shortest path between every pair of vertices
- *  or a negative cycle.
+ *  for which a path exists or a negative cycle.
  *  <p>
  *  This implementation uses the Floyd-Warshall algorithm.
- *  The constructor takes &Theta;(<em>V</em><sup>3</sup>) time,
- *  where <em>V</em> is the number of vertices.
- *  Each instance method takes &Theta;(1) time.
+ *  The constructor takes &Theta;(<em>V</em><sup>3</sup>) time in the worst
+ *  case, where <em>V</em> is the number of vertices.
+ *  The {@code negativeCycle()} method takes time proportional to <em>V</em>
+ *  if a negative cycle exists, and constant time otherwise.
+ *  The {@code path()} method takes time proportional to the number of
+ *  edges in the returned path, or constant time if no path exists.
  *  It uses &Theta;(<em>V</em><sup>2</sup>) extra space
  *  (not including the edge-weighted digraph).
  *  <p>
- *  This correctly computes shortest paths if all arithmetic performed is
- *  without floating-point rounding error or arithmetic overflow.
- *  This is the case if all edge weights are integers and if none of the
- *  intermediate results exceeds 2<sup>52</sup>. Since all intermediate
- *  results are sums of edge weights, they are bounded by <em>V C</em>,
- *  where <em>V</em> is the number of vertices and <em>C</em> is the maximum
- *  absolute value of any edge weight.
+ *  If all edge weights are integers and every finite intermediate
+ *  path sum has absolute value at most 2<sup>52</sup>, this
+ *  implementation correctly computes shortest paths or detects
+ *  a negative cycle.
+ *  With noninteger weights, the absolute tolerance used in relaxation can
+ *  suppress a genuine improvement or cause a negative cycle to go undetected,
+ *  even when all path sums are exactly representable.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/44sp">Section 4.4</a> of
@@ -48,17 +50,21 @@ package edu.princeton.cs.algs4;
  *  @author Kevin Wayne
  */
 public class FloydWarshall {
+    private static final double FLOATING_POINT_EPSILON = 1.0E-12;
+
     private boolean hasNegativeCycle;  // is there a negative cycle?
     private double[][] distTo;         // distTo[v][w] = length of shortest v->w path
     private DirectedEdge[][] edgeTo;   // edgeTo[v][w] = last edge on shortest v->w path
 
     /**
-     * Computes a shortest paths tree from each vertex to every other vertex in
-     * the edge-weighted digraph {@code G}. If no such shortest path exists for
-     * some pair of vertices, it computes a negative cycle.
+     * Computes shortest paths between all reachable pairs of vertices in
+     * the edge-weighted digraph {@code G}, or detects a negative cycle.
      * @param G the edge-weighted digraph
+     * @throws IllegalArgumentException if an edge weight is infinite
      */
     public FloydWarshall(AdjMatrixEdgeWeightedDigraph G) {
+        validateEdgeWeights(G);
+
         int V = G.V();
         distTo = new double[V][V];
         edgeTo = new DirectedEdge[V][V];
@@ -70,7 +76,7 @@ public class FloydWarshall {
             }
         }
 
-        // initialize distances using edge-weighted digraph's
+        // initialize distances using the edge weights
         for (int v = 0; v < G.V(); v++) {
             for (DirectedEdge e : G.adj(v)) {
                 distTo[e.from()][e.to()] = e.weight();
@@ -89,7 +95,7 @@ public class FloydWarshall {
             for (int v = 0; v < V; v++) {
                 if (edgeTo[v][i] == null) continue;  // optimization
                 for (int w = 0; w < V; w++) {
-                    if (distTo[v][w] > distTo[v][i] + distTo[i][w]) {
+                    if (distTo[v][w] > distTo[v][i] + distTo[i][w] + FLOATING_POINT_EPSILON) {
                         distTo[v][w] = distTo[v][i] + distTo[i][w];
                         edgeTo[v][w] = edgeTo[i][w];
                     }
@@ -118,6 +124,7 @@ public class FloydWarshall {
      * or {@code null} if there is no such cycle
      */
     public Iterable<DirectedEdge> negativeCycle() {
+        if (!hasNegativeCycle()) return null;
         for (int v = 0; v < distTo.length; v++) {
             // negative cycle in v's predecessor graph
             if (distTo[v][v] < 0.0) {
@@ -140,12 +147,16 @@ public class FloydWarshall {
      * @param  t the destination vertex
      * @return {@code true} if there is a path from vertex {@code s}
      *         to vertex {@code t}, and {@code false} otherwise
+     * @throws UnsupportedOperationException if there is a negative cost cycle
      * @throws IllegalArgumentException unless {@code 0 <= s < V}
      * @throws IllegalArgumentException unless {@code 0 <= t < V}
      */
     public boolean hasPath(int s, int t) {
         validateVertex(s);
         validateVertex(t);
+        if (hasNegativeCycle()) {
+            throw new UnsupportedOperationException("Negative cost cycle exists");
+        }
         return distTo[s][t] < Double.POSITIVE_INFINITY;
     }
 
@@ -156,13 +167,15 @@ public class FloydWarshall {
      * @return the length of a shortest path from vertex {@code s} to vertex {@code t};
      *         {@code Double.POSITIVE_INFINITY} if no such path
      * @throws UnsupportedOperationException if there is a negative cost cycle
-     * @throws IllegalArgumentException unless {@code 0 <= v < V}
+     * @throws IllegalArgumentException unless {@code 0 <= s < V}
+     * @throws IllegalArgumentException unless {@code 0 <= t < V}
      */
     public double dist(int s, int t) {
         validateVertex(s);
         validateVertex(t);
-        if (hasNegativeCycle())
+        if (hasNegativeCycle()) {
             throw new UnsupportedOperationException("Negative cost cycle exists");
+        }
         return distTo[s][t];
     }
 
@@ -173,17 +186,23 @@ public class FloydWarshall {
      * @return a shortest path from vertex {@code s} to vertex {@code t}
      *         as an iterable of edges, and {@code null} if no such path
      * @throws UnsupportedOperationException if there is a negative cost cycle
-     * @throws IllegalArgumentException unless {@code 0 <= v < V}
+     * @throws IllegalArgumentException unless {@code 0 <= s < V}
+     * @throws IllegalArgumentException unless {@code 0 <= t < V}
+     * @throws ArithmeticException if the predecessor chain contains a cycle
      */
     public Iterable<DirectedEdge> path(int s, int t) {
         validateVertex(s);
         validateVertex(t);
-        if (hasNegativeCycle())
+        if (hasNegativeCycle()) {
             throw new UnsupportedOperationException("Negative cost cycle exists");
+        }
         if (!hasPath(s, t)) return null;
         Stack<DirectedEdge> path = new Stack<DirectedEdge>();
         for (DirectedEdge e = edgeTo[s][t]; e != null; e = edgeTo[s][e.from()]) {
             path.push(e);
+            if (path.size() == edgeTo.length) {
+                throw new ArithmeticException("cycle in shortest-path predecessor chain");
+            }
         }
         return path;
     }
@@ -197,7 +216,7 @@ public class FloydWarshall {
                 for (DirectedEdge e : G.adj(v)) {
                     int w = e.to();
                     for (int i = 0; i < G.V(); i++) {
-                        if (distTo[i][w] > distTo[i][v] + e.weight()) {
+                        if (distTo[i][w] > distTo[i][v] + e.weight() + FLOATING_POINT_EPSILON) {
                             System.err.println("edge " + e + " is eligible");
                             return false;
                         }
@@ -215,61 +234,74 @@ public class FloydWarshall {
             throw new IllegalArgumentException("vertex " + v + " is not between 0 and " + (V-1));
     }
 
+    // throw an IllegalArgumentException if any edge weight is infinite
+    private static void validateEdgeWeights(AdjMatrixEdgeWeightedDigraph digraph) {
+        for (int v = 0; v < digraph.V(); v++) {
+            for (DirectedEdge e : digraph.adj(v)) {
+                if (!Double.isFinite(e.weight())) {
+                    throw new IllegalArgumentException("edge " + e + " must have finite weight");
+                }
+            }
+        }
+    }
+
     /**
      * Unit tests the {@code FloydWarshall} data type.
      *
      * @param args the command-line arguments
      */
     public static void main(String[] args) {
-
-        // random graph with V vertices and E edges, parallel edges allowed
         int V = Integer.parseInt(args[0]);
         int E = Integer.parseInt(args[1]);
+        if (E < 0) throw new IllegalArgumentException("number of edges must be nonnegative");
+        if (E > (long) V * V) throw new IllegalArgumentException("too many edges");
+
+        // build a random edge-weighted digraph with exactly E edges
         AdjMatrixEdgeWeightedDigraph G = new AdjMatrixEdgeWeightedDigraph(V);
-        for (int i = 0; i < E; i++) {
+        while (G.E() < E) {
             int v = StdRandom.uniformInt(V);
             int w = StdRandom.uniformInt(V);
             double weight = 0.01 * StdRandom.uniformInt(-15, 100);
-            if (v == w) G.addEdge(new DirectedEdge(v, w, Math.abs(weight)));
-            else G.addEdge(new DirectedEdge(v, w, weight));
+            if (v == w) weight = Math.abs(weight);
+            G.addEdge(new DirectedEdge(v, w, weight));
         }
-
         StdOut.println(G);
 
-        // run Floyd-Warshall algorithm
         FloydWarshall spt = new FloydWarshall(G);
 
-        // print all-pairs shortest path distances
-        StdOut.printf("  ");
-        for (int v = 0; v < G.V(); v++) {
-            StdOut.printf("%6d ", v);
-        }
-        StdOut.println();
-        for (int v = 0; v < G.V(); v++) {
-            StdOut.printf("%3d: ", v);
-            for (int w = 0; w < G.V(); w++) {
-                if (spt.hasPath(v, w)) StdOut.printf("%6.2f ", spt.dist(v, w));
-                else StdOut.printf("  Inf ");
+        if (spt.hasNegativeCycle()) {
+            StdOut.println("Negative cost cycle:");
+            for (DirectedEdge e : spt.negativeCycle()) {
+                StdOut.println(e);
             }
             StdOut.println();
         }
-
-        // print negative cycle
-        if (spt.hasNegativeCycle()) {
-            StdOut.println("Negative cost cycle:");
-            for (DirectedEdge e : spt.negativeCycle())
-                StdOut.println(e);
-            StdOut.println();
-        }
-
-        // print all-pairs shortest paths
         else {
-            for (int v = 0; v < G.V(); v++) {
-                for (int w = 0; w < G.V(); w++) {
+            // print the distance table
+            StdOut.printf("%5s", "");
+            for (int w = 0; w < V; w++) {
+                StdOut.printf("%6d ", w);
+            }
+            StdOut.println();
+
+            for (int v = 0; v < V; v++) {
+                StdOut.printf("%3d: ", v);
+                for (int w = 0; w < V; w++) {
+                    if (spt.hasPath(v, w)) StdOut.printf("%6.2f ", spt.dist(v, w));
+                    else                   StdOut.printf("%6s ", "Inf");
+                }
+                StdOut.println();
+            }
+            StdOut.println();
+
+            // print the individual shortest paths
+            for (int v = 0; v < V; v++) {
+                for (int w = 0; w < V; w++) {
                     if (spt.hasPath(v, w)) {
                         StdOut.printf("%d to %d (%5.2f)  ", v, w, spt.dist(v, w));
-                        for (DirectedEdge e : spt.path(v, w))
+                        for (DirectedEdge e : spt.path(v, w)) {
                             StdOut.print(e + "  ");
+                        }
                         StdOut.println();
                     }
                     else {
@@ -278,7 +310,6 @@ public class FloydWarshall {
                 }
             }
         }
-
     }
 
 }

@@ -9,7 +9,7 @@
  *
  *  Creates an (m+1)-by-(n+m+1) simplex tableaux with the
  *  RHS in column m+n, the objective function in row m, and
- *  slack variables in columns m through m+n-1.
+ *  slack variables in columns n through m+n-1.
  *
  ******************************************************************************/
 
@@ -19,8 +19,8 @@ package edu.princeton.cs.algs4;
  *  The {@code LinearProgramming} class represents a data type for solving a
  *  linear program of the form { max cx : Ax &le; b, x &ge; 0 }, where A is an
  *  m-by-n matrix, b is an m-length vector, and c is an n-length vector.
- *  For simplicity, we assume that A is of full rank and that b &ge; 0
- *  so that x = 0 is a basic feasible solution.
+ *  We assume that b &ge; 0. The slack variables form an initial basis:
+ *  setting x = 0 gives a basic feasible solution with slack variables equal to b.
  *  <p>
  *  The data type supplies methods for determining the optimal primal and
  *  dual solutions.
@@ -29,11 +29,13 @@ package edu.princeton.cs.algs4;
  *  It uses Bland's rule to determine the entering and leaving variables.
  *  It is not suitable for use on large inputs.
  *  <p>
- *  This computes correct results if all arithmetic performed is
- *  without floating-point rounding error or arithmetic overflow.
- *  In practice, there will be floating-point rounding error
- *  and this implementation is not robust in the presence of
- *  such errors.
+ *  The minimum ratio test uses an absolute tolerance when selecting
+ *  a pivot. A positive entry at or below this tolerance is treated as
+ *  zero. Consequently, the algorithm can report that a bounded linear
+ *  program is unbounded or return an infeasible solution, even when
+ *  all inputs are integers and all arithmetic is exact.
+ *  Floating-point rounding error can also affect the result and
+ *  this implementation is not robust to such errors.
  *  <p>
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/65reductions">Section 6.5</a>
@@ -48,34 +50,63 @@ public class LinearProgramming {
     private int m;          // number of constraints
     private int n;          // number of original variables
 
-    private int[] basis;    // basis[i] = basic variable corresponding to row i
-                            // only needed to print out solution, not book
+    private int[] basis;    // basis[i] = index of basic variable in row i
 
     /**
      * Determines an optimal solution to the linear program
      * { max cx : Ax &le; b, x &ge; 0 }, where A is an m-by-n
      * matrix, b is an m-length vector, and c is an n-length vector.
      *
-     * @param  A the <em>m</em>-by-<em>b</em> matrix
+     * @param  A the <em>m</em>-by-<em>n</em> matrix
      * @param  b the <em>m</em>-length RHS vector
      * @param  c the <em>n</em>-length cost vector
+     * @throws IllegalArgumentException if {@code A}, {@code b}, {@code c},
+     *         or any row of {@code A} is null, if the number of rows differs
+     *         from the length of {@code b}, or if the length of any row
+     *         differs from the length of {@code c}
+     * @throws IllegalArgumentException if any entry of {@code A}, {@code b},
+     *         or {@code c} is NaN or infinite
      * @throws IllegalArgumentException unless {@code b[i] >= 0} for each {@code i}
-     * @throws ArithmeticException if the linear program is unbounded
+     * @throws ArithmeticException if the algorithm reports that the
+     *         linear program is unbounded
      */
     public LinearProgramming(double[][] A, double[] b, double[] c) {
+        if (A == null || b == null || c == null) {
+            throw new IllegalArgumentException("A, b, and c must be non-null");
+        }
         m = b.length;
         n = c.length;
-        for (int i = 0; i < m; i++)
-            if (!(b[i] >= 0)) throw new IllegalArgumentException("RHS must be nonnegative");
+        if (A.length != m) {
+            throw new IllegalArgumentException("number of rows of A must equal length of b");
+        }
+        for (int i = 0; i < m; i++) {
+            if (A[i] == null || A[i].length != n) {
+                throw new IllegalArgumentException("row " + i + " of A must have length " + n);
+            }
+            if (!Double.isFinite(b[i]) || b[i] < 0.0) {
+                throw new IllegalArgumentException("RHS must be finite and nonnegative");
+            }
+        }
 
         a = new double[m+1][n+m+1];
-        for (int i = 0; i < m; i++)
-            for (int j = 0; j < n; j++)
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                if (!Double.isFinite(A[i][j])) {
+                    throw new IllegalArgumentException("constraint coefficients must be finite");
+                }
                 a[i][j] = A[i][j];
+            }
+        }
         for (int i = 0; i < m; i++)
             a[i][n+i] = 1.0;
-        for (int j = 0; j < n; j++)
+
+        for (int j = 0; j < n; j++) {
+            if (!Double.isFinite(c[j])) {
+                throw new IllegalArgumentException("objective coefficients must be finite");
+            }
             a[m][j] = c[j];
+        }
+
         for (int i = 0; i < m; i++)
             a[i][m+n] = b[i];
 
@@ -126,15 +157,18 @@ public class LinearProgramming {
         else return q;
     }
 
-    // find row p using min ratio rule (-1 if no such row)
-    // (smallest such index if there is a tie)
+    // Find a row with minimum ratio, breaking ties by the index of the
+    // basic variable. Return -1 if no row is eligible.
     private int minRatioRule(int q) {
         int p = -1;
+        double minRatio = Double.POSITIVE_INFINITY;
         for (int i = 0; i < m; i++) {
-            // if (a[i][q] <= 0) continue;
             if (a[i][q] <= EPSILON) continue;
-            else if (p == -1) p = i;
-            else if ((a[i][m+n] / a[i][q]) < (a[p][m+n] / a[p][q])) p = i;
+            double ratio = a[i][m+n] / a[i][q];
+            if (p == -1 || ratio < minRatio || (ratio == minRatio && basis[i] < basis[p])) {
+                p = i;
+                minRatio = ratio;
+            }
         }
         return p;
     }
@@ -359,6 +393,16 @@ public class LinearProgramming {
         test(A, b, c);
     }
 
+    // The optimal value is clearly 21, attained at (1, 0)
+    // but reports unbounded due to floating-point precision
+    private static void test5() {
+        double[][] A = {
+            { 19, -19 }
+        };
+        double[] b = { 19 };
+        double[] c = { 21, -21 };
+        test(A, b, c);
+    }
 
     /**
      * Unit tests the {@code LinearProgramming} data type.
@@ -383,6 +427,10 @@ public class LinearProgramming {
         test4();
         StdOut.println();
 
+        StdOut.println("----- test 5 --------------------");
+        test5();
+        StdOut.println();
+
         StdOut.println("----- test random ---------------");
         int m = Integer.parseInt(args[0]);
         int n = Integer.parseInt(args[1]);
@@ -396,7 +444,6 @@ public class LinearProgramming {
         for (int i = 0; i < m; i++)
             for (int j = 0; j < n; j++)
                 A[i][j] = StdRandom.uniformInt(100);
-        LinearProgramming lp = new LinearProgramming(A, b, c);
         test(A, b, c);
     }
 

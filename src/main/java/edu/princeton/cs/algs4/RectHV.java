@@ -40,10 +40,10 @@ public final class RectHV {
      * @throws IllegalArgumentException if {@code xmax < xmin} or {@code ymax < ymin}.
      */
     public RectHV(double xmin, double ymin, double xmax, double ymax) {
-        this.xmin = xmin;
-        this.ymin = ymin;
-        this.xmax = xmax;
-        this.ymax = ymax;
+        this.xmin = xmin + 0.0;  // to convert -0.0 to 0.0
+        this.ymin = ymin + 0.0;
+        this.xmax = xmax + 0.0;
+        this.ymax = ymax + 0.0;
         if (Double.isNaN(xmin) || Double.isNaN(xmax)) {
             throw new IllegalArgumentException("x-coordinate is NaN: " + toString());
         }

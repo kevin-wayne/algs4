@@ -1,7 +1,8 @@
 /******************************************************************************
  *  Compilation:  javac CPM.java
  *  Execution:    java CPM < input.txt
- *  Dependencies: EdgeWeightedDigraph.java AcyclicDigraphLP.java StdOut.java
+ *  Dependencies: EdgeWeightedDigraph.java AcyclicLP.java DirectedEdge.java
+ *                StdIn.java StdOut.java
  *  Data files:   https://algs4.cs.princeton.edu/44sp/jobsPC.txt
  *
  *  Critical path method.
@@ -30,10 +31,10 @@ package edu.princeton.cs.algs4;
  *  parallel precedence-constrained job scheduling problem
  *  via the <em>critical path method</em>. It reduces the problem
  *  to the longest-paths problem in edge-weighted DAGs.
- *  It builds an edge-weighted digraph (which must be a DAG)
- *  from the job-scheduling problem specification,
- *  finds the longest-paths tree, and computes the longest-paths
- *  lengths (which are precisely the start times for each job).
+ *  Each job has a start vertex and a finish vertex. The longest-path
+ *  distances from the source to these vertices give the job's earliest
+ *  start and finish times, respectively. The longest-path distance from
+ *  the source to the sink gives the earliest completion time for all jobs.
  *  <p>
  *  This implementation uses {@link AcyclicLP} to find a longest
  *  path in a DAG.
@@ -70,17 +71,28 @@ public class CPM {
 
         // build network
         EdgeWeightedDigraph G = new EdgeWeightedDigraph(2*n + 2);
+        G.addEdge(new DirectedEdge(source, sink, 0.0));  // in case there are no jobs
         for (int i = 0; i < n; i++) {
             double duration = StdIn.readDouble();
+            if (!Double.isFinite(duration) || duration < 0.0) {
+                throw new IllegalArgumentException("invalid duration for job " + i + ": " + duration);
+            }
+
             G.addEdge(new DirectedEdge(source, i, 0.0));
             G.addEdge(new DirectedEdge(i+n, sink, 0.0));
             G.addEdge(new DirectedEdge(i, i+n,    duration));
 
             // precedence constraints
             int m = StdIn.readInt();
+            if (m < 0) {
+                throw new IllegalArgumentException("negative successor count for job " + i + ": " + m);
+            }
             for (int j = 0; j < m; j++) {
-                int precedent = StdIn.readInt();
-                G.addEdge(new DirectedEdge(n+i, precedent, 0.0));
+                int successor = StdIn.readInt();
+                if (successor < 0 || successor >= n) {
+                    throw new IllegalArgumentException("invalid successor " + successor + " for job " + i);
+                }
+                G.addEdge(new DirectedEdge(n+i, successor, 0.0));
             }
         }
 

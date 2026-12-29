@@ -35,13 +35,12 @@ package edu.princeton.cs.algs4;
  *  The running time is proportional to <em>V</em><sup>3</sup> in the
  *  worst case, where <em>V</em> is the number of currencies.
  *  <p>
- *  This code is guaranteed to find an arbitrage opportunity in a
- *  currency exchange table (or report that no such arbitrage
- *  opportunity exists) under the assumption that all arithmetic
- *  performed is without floating-point rounding error or arithmetic
- *  overflow. Since the code computes the logarithms of the edge weights,
- *  floating-point rounding error will be present, and it may fail on
- *  some pathological inputs.
+ *  An arbitrage opportunity corresponds to a cycle whose exchange rates
+ *  have a product greater than 1. Taking the negative logarithm of each
+ *  rate turns such a cycle into one with negative total weight.
+ *  Floating-point rounding can affect the computed weights. Even with
+ *  exact arithmetic, the tolerance used by {@link BellmanFordSP} during
+ *  relaxation can cause this program to miss a small arbitrage opportunity.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/44sp">Section 4.4</a> of
@@ -60,11 +59,16 @@ public class Arbitrage {
      *  prints an arbitrage opportunity to standard output (if one exists).
      *
      * @param args the command-line arguments
+     * @throws IllegalArgumentException if the number of currencies is not positive
+     * @throws IllegalArgumentException if any exchange rate is not positive and finite
      */
     public static void main(String[] args) {
 
         // V currencies
         int V = StdIn.readInt();
+        if (V <= 0) {
+            throw new IllegalArgumentException("number of currencies must be positive");
+        }
         String[] name = new String[V];
 
         // create complete network
@@ -73,6 +77,10 @@ public class Arbitrage {
             name[v] = StdIn.readString();
             for (int w = 0; w < V; w++) {
                 double rate = StdIn.readDouble();
+                if (!Double.isFinite(rate) || rate <= 0.0) {
+                    throw new IllegalArgumentException("invalid exchange rate from "
+                                                       + v + " to " + w + ": " + rate);
+                }
                 DirectedEdge e = new DirectedEdge(v, w, -Math.log(rate));
                 G.addEdge(e);
             }

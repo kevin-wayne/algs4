@@ -42,7 +42,7 @@ package edu.princeton.cs.algs4;
  *  @author Nate Liu
  */
 public class EulerianCycle {
-    private Stack<Integer> cycle = new Stack<Integer>();  // Eulerian cycle; null if no such cycle
+    private Stack<Integer> cycle = null;   // Eulerian cycle; null if no such cycle
 
     // an undirected edge, with a field to indicate whether the edge has already been used
     private static class Edge {
@@ -241,6 +241,18 @@ public class EulerianCycle {
         StdOut.println();
     }
 
+    // helper method for unit test
+    private static void copyEdges(Graph source, Graph target, int[] perm, int offset) {
+        for (int v = 0; v < source.V(); v++) {
+            int selfLoops = 0;
+            for (int w : source.adj(v)) {
+                if (v == w) selfLoops++;
+                if (v < w || (v == w && selfLoops % 2 == 1)) {
+                    target.addEdge(perm[offset + v], perm[offset + w]);
+                }
+            }
+        }
+    }
 
     /**
      * Unit tests the {@code EulerianCycle} data type.
@@ -252,8 +264,10 @@ public class EulerianCycle {
         int E = Integer.parseInt(args[1]);
 
         // Eulerian cycle
-        Graph graph1 = GraphGenerator.eulerianCycle(V, E);
-        unitTest(graph1, "Eulerian cycle");
+        if (E > 0) {
+            Graph graph1 = GraphGenerator.eulerianCycle(V, E);
+            unitTest(graph1, "Eulerian cycle");
+        }
 
         // Eulerian path
         Graph graph2 = GraphGenerator.eulerianPath(V, E);
@@ -270,24 +284,21 @@ public class EulerianCycle {
         unitTest(graph4, "single self loop");
 
         // union of two disjoint cycles
-        Graph H1 = GraphGenerator.eulerianCycle(V/2, E/2);
-        Graph H2 = GraphGenerator.eulerianCycle(V - V/2, E - E/2);
-        int[] perm = new int[V];
-        for (int i = 0; i < V; i++)
-            perm[i] = i;
-        StdRandom.shuffle(perm);
-        Graph graph5 = new Graph(V);
-        for (int v = 0; v < H1.V(); v++)
-            for (int w : H1.adj(v))
-                graph5.addEdge(perm[v], perm[w]);
-        for (int v = 0; v < H2.V(); v++)
-            for (int w : H2.adj(v))
-                graph5.addEdge(perm[V/2 + v], perm[V/2 + w]);
-        unitTest(graph5, "Union of two disjoint cycles");
+        if (V >= 2 && E >= 2) {
+            Graph H1 = GraphGenerator.eulerianCycle(V/2, E/2);
+            Graph H2 = GraphGenerator.eulerianCycle(V - V/2, E - E/2);
+            int[] perm = StdRandom.permutation(V);
+            Graph graph5 = new Graph(V);
+            copyEdges(H1, graph5, perm, 0);
+            copyEdges(H2, graph5, perm, H1.V());
+            unitTest(graph5, "Union of two disjoint cycles");
+        }
 
         // random digraph
-        Graph graph6 = GraphGenerator.simple(V, E);
-        unitTest(graph6, "simple graph");
+        if (E <= (long) V * (V - 1) / 2) {
+            Graph graph6 = GraphGenerator.simple(V, E);
+            unitTest(graph6, "simple graph");
+        }
     }
 }
 

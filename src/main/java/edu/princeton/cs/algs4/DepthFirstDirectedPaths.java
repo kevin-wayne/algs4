@@ -11,19 +11,19 @@
  *  Runs in O(E + V) time.
  *
  *  % java DepthFirstDirectedPaths tinyDG.txt 3
- *  3 to 0:  3-5-4-2-0
- *  3 to 1:  3-5-4-2-0-1
- *  3 to 2:  3-5-4-2
+ *  3 to 0:  3->5->4->2->0
+ *  3 to 1:  3->5->4->2->0->1
+ *  3 to 2:  3->5->4->2
  *  3 to 3:  3
- *  3 to 4:  3-5-4
- *  3 to 5:  3-5
- *  3 to 6:  not connected
- *  3 to 7:  not connected
- *  3 to 8:  not connected
- *  3 to 9:  not connected
- *  3 to 10:  not connected
- *  3 to 11:  not connected
- *  3 to 12:  not connected
+ *  3 to 4:  3->5->4
+ *  3 to 5:  3->5
+ *  3 to 6:  no directed path
+ *  3 to 7:  no directed path
+ *  3 to 8:  no directed path
+ *  3 to 9:  no directed path
+ *  3 to 10:  no directed path
+ *  3 to 11:  no directed path
+ *  3 to 12:  no directed path
  *
  ******************************************************************************/
 
@@ -38,7 +38,9 @@ package edu.princeton.cs.algs4;
  *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time in the
  *  worst case, where <em>V</em> is the number of vertices and <em>E</em>
  *  is the number of edges.
- *  Each instance method takes &Theta;(1) time.
+ *  The {@code pathTo()} method takes time proportional to the number of
+ *  vertices in the returned path, or constant time if no path exists.
+ *  Each other instance method takes constant time.
  *  It uses &Theta;(<em>V</em>) extra space (not including the digraph).
  *  <p>
  *  For additional documentation,
@@ -133,13 +135,13 @@ public class DepthFirstDirectedPaths {
                 StdOut.printf("%d to %d:  ", s, v);
                 for (int x : dfs.pathTo(v)) {
                     if (x == s) StdOut.print(x);
-                    else        StdOut.print("-" + x);
+                    else        StdOut.print("->" + x);
                 }
                 StdOut.println();
             }
 
             else {
-                StdOut.printf("%d to %d:  not connected\n", s, v);
+                StdOut.printf("%d to %d:  no directed path\n", s, v);
             }
 
         }

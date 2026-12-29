@@ -47,7 +47,7 @@ public class Date implements Comparable<Date> {
      * @throws IllegalArgumentException if this date is invalid
      */
     public Date(String date) {
-        String[] fields = date.split("/");
+        String[] fields = date.split("/", -1);
         if (fields.length != 3) {
             throw new IllegalArgumentException("Invalid date");
         }

@@ -10,6 +10,17 @@
  *  S E A R C H E X A M P L E
  *
  *  % java BST < tinyST.txt
+ *  S 0
+ *  E 12
+ *  X 7
+ *  A 8
+ *  R 3
+ *  C 4
+ *  H 5
+ *  M 9
+ *  L 11
+ *  P 10
+ *
  *  A 8
  *  C 4
  *  E 12
@@ -45,27 +56,36 @@ import java.util.NoSuchElementException;
  *  <p>
  *  It requires that
  *  the key type implements the {@code Comparable} interface and calls the
- *  {@code compareTo()} and method to compare two keys. It does not call either
+ *  {@code compareTo()} method to compare two keys. It does not call either
  *  {@code equals()} or {@code hashCode()}.
  *  <p>
  *  This implementation uses an (unbalanced) <em>binary search tree</em>.
- *  The <em>put</em>, <em>contains</em>, <em>remove</em>, <em>minimum</em>,
- *  <em>maximum</em>, <em>ceiling</em>, <em>floor</em>, <em>select</em>, and
- *  <em>rank</em>  operations each take &Theta;(<em>n</em>) time in the worst
- *  case, where <em>n</em> is the number of key-value pairs.
+ *  The <em>put</em>, <em>get</em>, <em>contains</em>, <em>remove</em>,
+ *  <em>minimum</em>, <em>maximum</em>, <em>ceiling</em>, <em>floor</em>,
+ *  <em>select</em>,
+ *  <em>rank</em>, and <em>range count</em>  operations each take
+ *  &Theta;(<em>n</em>) time in the worst case, where <em>n</em>
+ *  is the number of key-value pairs.
  *  The <em>size</em> and <em>is-empty</em> operations take &Theta;(1) time.
- *  The keys method takes &Theta;(<em>n</em>) time in the worst case.
+ *  The <em>range search</em> operation takes &Theta;(<em>n</em>) time
+ *  in the worst case.
  *  Construction takes &Theta;(1) time.
+ *  With assertions enabled, checking internal invariants after
+ *  a <em>put</em> or <em>remove</em> operation takes
+ *  &Theta;(<em>n</em><sup>2</sup>) time in the worst case.
  *  <p>
  *  For alternative implementations of the symbol table API, see {@link ST},
  *  {@link BinarySearchST}, {@link SequentialSearchST}, {@link RedBlackBST},
- *  {@link SeparateChainingHashST}, and {@link LinearProbingHashST},
+ *  {@link SeparateChainingHashST}, and {@link LinearProbingHashST}.
  *  For additional documentation, see
  *  <a href="https://algs4.cs.princeton.edu/32bst">Section 3.2</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
+ *
+ *  @param <Key> the type of keys in this symbol table
+ *  @param <Value> the type of values in this symbol table
  */
 public class BST<Key extends Comparable<Key>, Value> {
     private Node root;             // root of BST
@@ -302,9 +322,18 @@ public class BST<Key extends Comparable<Key>, Value> {
         else return node;
     }
 
+    /**
+     * Returns the largest key in the symbol table less than or equal to {@code key}.
+     *
+     * @param  key the key
+     * @return the largest key in the symbol table less than or equal to {@code key}
+     * @throws NoSuchElementException if there is no such key
+     * @throws IllegalArgumentException if {@code key} is {@code null}
+     */
     public Key floor2(Key key) {
+        if (key == null) throw new IllegalArgumentException("argument to floor2() is null");
         Key floor = floor2(root, key, null);
-        if (floor == null) throw new NoSuchElementException("argument to floor() is too small");
+        if (floor == null) throw new NoSuchElementException("argument to floor2() is too small");
         else return floor;
 
     }
@@ -491,10 +520,14 @@ public class BST<Key extends Comparable<Key>, Value> {
     *  Check integrity of BST data structure.
     ***************************************************************************/
     private boolean check() {
-        if (!isBST())            StdOut.println("Not in symmetric order");
-        if (!isSizeConsistent()) StdOut.println("Subtree counts not consistent");
-        if (!isRankConsistent()) StdOut.println("Ranks not consistent");
-        return isBST() && isSizeConsistent() && isRankConsistent();
+        boolean ordered = isBST();
+        boolean sizes = isSizeConsistent();
+        boolean ranks = isRankConsistent();
+
+        if (!ordered) StdOut.println("Not in symmetric order");
+        if (!sizes)   StdOut.println("Subtree counts not consistent");
+        if (!ranks)   StdOut.println("Ranks not consistent");
+        return ordered && sizes && ranks;
     }
 
     // does this binary tree satisfy symmetric order?

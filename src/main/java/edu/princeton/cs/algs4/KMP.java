@@ -61,6 +61,7 @@ public class KMP {
 
         // build DFA from pattern
         dfa = new int[R][m];
+        if (m == 0) return;
         dfa[pat.charAt(0)][0] = 1;
         for (int x = 0, j = 1; j < m; j++) {
             for (int c = 0; c < R; c++)
@@ -83,6 +84,7 @@ public class KMP {
         // build DFA from pattern
         int m = pattern.length;
         dfa = new int[R][m];
+        if (m == 0) return;
         dfa[pattern[0]][0] = 1;
         for (int x = 0, j = 1; j < m; j++) {
             for (int c = 0; c < R; c++)

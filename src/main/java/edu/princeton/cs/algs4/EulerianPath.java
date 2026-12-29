@@ -65,6 +65,8 @@ public class EulerianPath {
      */
     public EulerianPath(Graph graph) {
 
+        if (graph.V() == 0) return;
+
         // find vertex from which to start potential Eulerian path:
         // a vertex v with odd degree(v) if it exits;
         // otherwise a vertex with degree(v) > 0
@@ -178,7 +180,7 @@ public class EulerianPath {
     //    - the graph is connected (ignoring isolated vertices)
     // This method is solely for unit testing.
     private static boolean satisfiesNecessaryAndSufficientConditions(Graph graph) {
-        if (graph.E() == 0) return true;
+        if (graph.E() == 0) return graph.V() > 0;
 
         // Condition 1: degree(v) is even except for possibly two
         int oddDegreeVertices = 0;
@@ -251,8 +253,10 @@ public class EulerianPath {
 
 
         // Eulerian cycle
-        Graph graph1 = GraphGenerator.eulerianCycle(V, E);
-        unitTest(graph1, "Eulerian cycle");
+        if (E > 0) {
+            Graph graph1 = GraphGenerator.eulerianCycle(V, E);
+            unitTest(graph1, "Eulerian cycle");
+        }
 
         // Eulerian path
         Graph graph2 = GraphGenerator.eulerianPath(V, E);
@@ -279,8 +283,10 @@ public class EulerianPath {
         unitTest(graph6, "empty graph");
 
         // random graph
-        Graph graph7 = GraphGenerator.simple(V, E);
-        unitTest(graph7, "simple graph");
+        if (E <= (long) V * (V - 1) / 2) {
+            Graph graph7 = GraphGenerator.simple(V, E);
+            unitTest(graph7, "simple graph");
+        }
     }
 }
 

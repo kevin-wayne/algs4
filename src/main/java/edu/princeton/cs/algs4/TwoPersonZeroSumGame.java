@@ -1,50 +1,53 @@
 /******************************************************************************
  *  Compilation:  javac TwoPersonZeroSumGame.java
  *  Execution:    java TwoPersonZeroSumGame m n
- *  Dependencies: LinearProgramming.java StdOut.java
+ *  Dependencies: LinearProgramming.java StdOut.java StdRandom.java
  *
  *  Solve an m-by-n two-person zero-sum game by reducing it to
- *  linear programming. Assuming A is a strictly positive payoff
- *  matrix, the optimal row and column player strategies are x* and y*,
- *  scaled to be probability distributions.
+ *  linear programming. For a strictly positive payoff matrix A:
  *
- *  (P)  max  y^T 1         (D)  min   1^T x
- *       s.t  A^T y <= 1         s.t   A x >= 1
- *                y >= 0                 x >= 0
+ *  (P)  max  1^T y          (D)  min  1^T x
+ *       s.t. A y <= 1            s.t. A^T x >= 1
+ *            y >= 0                   x >= 0
  *
- *  Row player is x, column player is y.
+ *  Normalize x to obtain the row strategy and y to obtain the column strategy.
  *
  ******************************************************************************/
 
 package edu.princeton.cs.algs4;
 
+
 /**
  *  The {@code TwoPersonZeroSumGame} class represents a data type for
  *  computing optimal row and column strategies to two-person zero-sum games.
  *  <p>
- *  This implementation solves an <em>m</em>-by-<em>n</em> two-person
- *  zero-sum game by reducing it to a linear programming problem.
- *  Assuming the payoff matrix <em>A</em> is strictly positive, the
- *  optimal row and column player strategies x* and y* are obtained
- *  by solving the following primal and dual pair of linear programs,
- *  scaling the results to be probability distributions.
+ *  The entry {@code payoff[i][j]} is the payoff to the row player
+ *  when the row player chooses row {@code i} and the column player
+ *  chooses column {@code j}. The row player maximizes this payoff
+ *  and the column player minimizes it.
+ *  <p>
+ *  If the smallest entry is zero or negative, the constructor adds a
+ *  constant to every entry to make the payoff matrix strictly positive.
+ *  This shifts the value of the game by that constant and preserves the
+ *  optimal strategies. For the resulting matrix <em>A</em>, the primal
+ *  and dual linear programs are
  *  <blockquote><pre>
- *  (P)  max  y^T 1           (D)  min   1^T x
- *       s.t  A^T y &le; 1         s.t   A x &ge; 1
- *                y &le; 0                 x &ge; 0
+ *  (P)  max  1^T y          (D)  min  1^T x
+ *       s.t. A y &le; 1            s.t. A^T x &ge; 1
+ *            y &ge; 0                   x &ge; 0
  *  </pre></blockquote>
+ *  Normalizing the dual solution <em>x</em> gives one probability per row.
+ *  Normalizing the primal solution <em>y</em> gives one probability per column.
+ *
  *  <p>
- *  If the payoff matrix <em>A</em> has any negative entries, we add
- *  the same constant to every entry so that every entry is positive.
- *  This increases the value of the game by that constant, but does not
- *  change solutions to the two-person zero-sum game.
- *  <p>
- *  This implementation is not suitable for large inputs, as it calls
- *  a bare-bones linear programming solver that is neither fast nor
- *  robust with respect to floating-point roundoff error.
+ *  Floating-point roundoff can affect the results.
+ *  The pivot tolerance used by {@link LinearProgramming} can cause
+ *  the solver to report that the linear program is unbounded
+ *  or to return an incorrect solution, even when all arithmetic
+ *  is exact.
  *  <p>
  *  For additional documentation, see
- *  <a href="https://algs4.cs.princeton.edu/65reductions">Section 6.5</a>
+ *  <a href="https://algs4.cs.princeton.edu/65reductions">Section 6.5</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
  *
  *  @author Robert Sedgewick
@@ -60,14 +63,31 @@ public class TwoPersonZeroSumGame {
                                     // (0 if all entries are strictly positive)
 
     /**
-     * Determines an optimal solution to the two-sum zero-sum game
+     * Determines an optimal solution to the two-person zero-sum game
      * with the specified payoff matrix.
      *
      * @param  payoff the <em>m</em>-by-<em>n</em> payoff matrix
+     * @throws IllegalArgumentException if {@code payoff} or any row is null,
+     *         if the matrix has no rows or no columns, or if its rows have
+     *         different lengths
+     * @throws IllegalArgumentException if any payoff is NaN or infinite
+     * @throws ArithmeticException if the solver reports that the linear
+     *         program is unbounded
      */
     public TwoPersonZeroSumGame(double[][] payoff) {
+        if (payoff == null || payoff.length == 0) {
+            throw new IllegalArgumentException("payoff matrix must have at least one row");
+        }
+        if (payoff[0] == null || payoff[0].length == 0) {
+            throw new IllegalArgumentException("payoff matrix must have at least one column");
+        }
         m = payoff.length;
         n = payoff[0].length;
+        for (int i = 1; i < m; i++) {
+            if (payoff[i] == null || payoff[i].length != n) {
+                throw new IllegalArgumentException("payoff matrix must be rectangular");
+            }
+        }
 
         double[] c = new double[n];
         double[] b = new double[m];
@@ -77,14 +97,18 @@ public class TwoPersonZeroSumGame {
         for (int j = 0; j < n; j++)
             c[j] = 1.0;
 
-        // find smallest entry
+        // find the smallest payoff
         constant = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < m; i++)
-            for (int j = 0; j < n; j++)
-                if (payoff[i][j] < constant)
-                    constant = payoff[i][j];
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                if (!Double.isFinite(payoff[i][j])) {
+                    throw new IllegalArgumentException("payoff must be finite");
+                }
+                if (payoff[i][j] < constant) constant = payoff[i][j];
+            }
+        }
 
-        // add constant  to every entry to make strictly positive
+        // add constant to every entry to make strictly positive
         if (constant <= 0) constant = -constant + 1;
         else               constant = 0;
         for (int i = 0; i < m; i++)
@@ -96,53 +120,69 @@ public class TwoPersonZeroSumGame {
         assert certifySolution(payoff);
     }
 
-
     /**
      * Returns the optimal value of this two-person zero-sum game.
      *
      * @return the optimal value of this two-person zero-sum game
-     *
      */
     public double value() {
         return 1.0 / scale() - constant;
     }
 
-
-    // sum of x[j]
+    // common optimal objective value of the primal and dual linear programs
     private double scale() {
-        double[] x = lp.primal();
+        double[] y = lp.primal();
         double sum = 0.0;
         for (int j = 0; j < n; j++)
-            sum += x[j];
+            sum += y[j];
         return sum;
     }
 
     /**
-     * Returns the optimal row strategy of this two-person zero-sum game.
+     * Returns an optimal mixed strategy for the row player.
      *
-     * @return the optimal row strategy <em>x</em> of this two-person zero-sum game
+     * @return an array of length <em>m</em> whose entry <em>i</em>
+     *         is the probability of choosing row <em>i</em>
      */
     public double[] row() {
         double scale = scale();
-        double[] x = lp.primal();
-        for (int j = 0; j < n; j++)
-            x[j] /= scale;
+        double[] x = lp.dual();
+        for (int i = 0; i < m; i++)
+            x[i] /= scale;
         return x;
     }
 
     /**
-     * Returns the optimal column strategy of this two-person zero-sum game.
+     * Returns an optimal mixed strategy for the column player.
      *
-     * @return the optimal column strategy <em>y</em> of this two-person zero-sum game
+     * @return an array of length <em>n</em> whose entry <em>j</em>
+     *         is the probability of choosing column <em>j</em>
      */
     public double[] column() {
-        double scale = scale();
-        double[] y = lp.dual();
-        for (int i = 0; i < m; i++)
-            y[i] /= scale;
+        double[] y = lp.primal();
+        double tolerance = EPSILON * scale();
+
+        // round tiny negative probabilities to zero before normalizing
+        double sum = 0.0;
+        for (int j = 0; j < n; j++) {
+            if (y[j] < 0.0 && y[j] >= -tolerance) y[j] = 0.0;
+            sum += y[j];
+        }
+
+        for (int j = 0; j < n; j++)
+            y[j] /= sum;
         return y;
     }
 
+/*
+    public double[] column() {
+        double scale = scale();
+        double[] y = lp.primal();
+        for (int j = 0; j < n; j++)
+            y[j] /= scale;
+        return y;
+    }
+*/
 
     /**************************************************************************
      *
@@ -150,40 +190,40 @@ public class TwoPersonZeroSumGame {
      *
      **************************************************************************/
 
-    // is the row vector x primal feasible?
+    // is the normalized primal solution a probability distribution over columns?
     private boolean isPrimalFeasible() {
-        double[] x = row();
+        double[] y = column();
         double sum = 0.0;
         for (int j = 0; j < n; j++) {
-            if (x[j] < 0) {
-                StdOut.println("row vector not a probability distribution");
-                StdOut.printf("    x[%d] = %f\n", j, x[j]);
+            if (y[j] < 0) {
+                StdOut.println("column strategy not a probability distribution");
+                StdOut.printf("    y[%d] = %f\n", j, y[j]);
                 return false;
             }
-            sum += x[j];
+            sum += y[j];
         }
         if (Math.abs(sum - 1.0) > EPSILON) {
-            StdOut.println("row vector x[] is not a probability distribution");
+            StdOut.println("column strategy y[] is not a probability distribution");
             StdOut.println("    sum = " + sum);
             return false;
         }
         return true;
     }
 
-    // is the column vector y dual feasible?
+    // is the normalized dual solution a probability distribution over rows?
     private boolean isDualFeasible() {
-        double[] y = column();
+        double[] x = row();
         double sum = 0.0;
         for (int i = 0; i < m; i++) {
-            if (y[i] < 0) {
-                StdOut.println("column vector y[] is not a probability distribution");
-                StdOut.printf("    y[%d] = %f\n", i, y[i]);
+            if (x[i] < 0) {
+                StdOut.println("row strategy x[] is not a probability distribution");
+                StdOut.printf("    x[%d] = %f\n", i, x[i]);
                 return false;
             }
-            sum += y[i];
+            sum += x[i];
         }
         if (Math.abs(sum - 1.0) > EPSILON) {
-            StdOut.println("column vector not a probability distribution");
+            StdOut.println("row strategy not a probability distribution");
             StdOut.println("    sum = " + sum);
             return false;
         }
@@ -196,36 +236,35 @@ public class TwoPersonZeroSumGame {
         double[] y = column();
         double value = value();
 
-        // given row player's mixed strategy, find column player's best pure strategy
+        // given y, find the row player's best pure response
         double opt1 = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < m; i++) {
             double sum = 0.0;
             for (int j = 0; j < n; j++) {
-                sum += payoff[i][j] * x[j];
+                sum += payoff[i][j] * y[j];
             }
             if (sum > opt1) opt1 = sum;
         }
         if (Math.abs(opt1 - value) > EPSILON) {
             StdOut.println("Optimal value = " + value);
-            StdOut.println("Optimal best response for column player = " + opt1);
+            StdOut.println("Optimal best response for row player = " + opt1);
             return false;
         }
 
-        // given column player's mixed strategy, find row player's best pure strategy
+        // given x, find the column player's best pure response
         double opt2 = Double.POSITIVE_INFINITY;
         for (int j = 0; j < n; j++) {
             double sum = 0.0;
             for (int i = 0; i < m; i++) {
-                sum += payoff[i][j] * y[i];
+                sum += payoff[i][j] * x[i];
             }
             if (sum < opt2) opt2 = sum;
         }
         if (Math.abs(opt2 - value) > EPSILON) {
             StdOut.println("Optimal value = " + value);
-            StdOut.println("Optimal best response for row player = " + opt2);
+            StdOut.println("Optimal best response for column player = " + opt2);
             return false;
         }
-
 
         return true;
     }
@@ -234,28 +273,24 @@ public class TwoPersonZeroSumGame {
         return isPrimalFeasible() && isDualFeasible() && isNashEquilibrium(payoff);
     }
 
-
     private static void test(String description, double[][] payoff) {
         StdOut.println();
         StdOut.println(description);
         StdOut.println("------------------------------------");
-        int m = payoff.length;
-        int n = payoff[0].length;
         TwoPersonZeroSumGame zerosum = new TwoPersonZeroSumGame(payoff);
         double[] x = zerosum.row();
         double[] y = zerosum.column();
 
         StdOut.print("x[] = [");
-        for (int j = 0; j < n-1; j++)
-            StdOut.printf("%8.4f, ", x[j]);
-        StdOut.printf("%8.4f]\n", x[n-1]);
+        for (int i = 0; i < x.length - 1; i++)
+            StdOut.printf("%8.4f, ", x[i]);
+        StdOut.printf("%8.4f]\n", x[x.length - 1]);
 
         StdOut.print("y[] = [");
-        for (int i = 0; i < m-1; i++)
-            StdOut.printf("%8.4f, ", y[i]);
-        StdOut.printf("%8.4f]\n", y[m-1]);
+        for (int j = 0; j < y.length - 1; j++)
+            StdOut.printf("%8.4f, ", y[j]);
+        StdOut.printf("%8.4f]\n", y[y.length - 1]);
         StdOut.println("value =  " + zerosum.value());
-
     }
 
     // row = { 4/7, 3/7 }, column = { 0, 4/7, 3/7 }, value = 20/7
@@ -325,14 +360,24 @@ public class TwoPersonZeroSumGame {
             {  1,  0, -1 },
             { -1,  1,  0 }
         };
-        test("rock, paper, scisssors", payoff);
+        test("rock, paper, scissors", payoff);
+    }
+
+    // value = 0, but could lead to negative probability
+    // due to floating-point roundoff error
+    private static void test6() {
+        double[][] payoff = {
+            { 0, 1, 0 },
+            { 4, 0, 0 }
+        };
+        test("floating-point roundoff", payoff);
     }
 
 
     /**
-     * Unit tests the {@code ZeroSumGameToLP} data type.
+     * Unit tests the {@code TwoPersonZeroSumGame} data type.
      *
-     * @param args the command-line arguments
+     * @param args the number of rows and columns for the random game
      */
     public static void main(String[] args) {
         test1();
@@ -340,6 +385,7 @@ public class TwoPersonZeroSumGame {
         test3();
         test4();
         test5();
+        test6();
 
         int m = Integer.parseInt(args[0]);
         int n = Integer.parseInt(args[1]);

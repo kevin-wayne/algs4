@@ -35,6 +35,9 @@ import java.util.Comparator;
  *  arrays. More precisely, the number of exchanges is exactly equal to the
  *  number of inversions. So, for example, it sorts a partially-sorted array
  *  in linear time.
+ *  With assertions enabled, checking each sorted prefix takes
+ *  &Theta;(<em>n</em><sup>2</sup>) time in total, even if the
+ *  input array is already sorted.
  *  <p>
  *  This sorting algorithm is stable.
  *  It uses &Theta;(1) extra memory (not including the input array).
@@ -63,7 +66,7 @@ public class Insertion {
             for (int j = i; j > 0 && less(a[j], a[j-1]); j--) {
                 exch(a, j, j-1);
             }
-            assert isSorted(a, 0, i);
+            assert isSorted(a, 0, i+1);
         }
         assert isSorted(a);
     }
@@ -73,12 +76,18 @@ public class Insertion {
      * @param a the array to be sorted
      * @param lo left endpoint (inclusive)
      * @param hi right endpoint (exclusive)
+     * @throws IllegalArgumentException unless {@code 0 <= lo <= hi <= a.length}
      */
     public static void sort(Comparable[] a, int lo, int hi) {
+        if (lo < 0 || hi > a.length || lo > hi) {
+            throw new IllegalArgumentException("subarray indices out of bounds: [" + lo + ", " + hi + ")");
+        }
+
         for (int i = lo + 1; i < hi; i++) {
             for (int j = i; j > lo && less(a[j], a[j-1]); j--) {
                 exch(a, j, j-1);
             }
+            assert isSorted(a, lo, i+1);
         }
         assert isSorted(a, lo, hi);
     }
@@ -94,7 +103,7 @@ public class Insertion {
             for (int j = i; j > 0 && less(a[j], a[j-1], comparator); j--) {
                 exch(a, j, j-1);
             }
-            assert isSorted(a, 0, i, comparator);
+            assert isSorted(a, 0, i+1, comparator);
         }
         assert isSorted(a, comparator);
     }
@@ -105,12 +114,18 @@ public class Insertion {
      * @param lo left endpoint (inclusive)
      * @param hi right endpoint (exclusive)
      * @param comparator the comparator specifying the order
+     * @throws IllegalArgumentException unless {@code 0 <= lo <= hi <= a.length}
      */
     public static void sort(Object[] a, int lo, int hi, Comparator comparator) {
+        if (lo < 0 || hi > a.length || lo > hi) {
+            throw new IllegalArgumentException("subarray indices out of bounds: [" + lo + ", " + hi + ")");
+        }
+
         for (int i = lo + 1; i < hi; i++) {
             for (int j = i; j > lo && less(a[j], a[j-1], comparator); j--) {
                 exch(a, j, j-1);
             }
+            assert isSorted(a, lo, i+1, comparator);
         }
         assert isSorted(a, lo, hi, comparator);
     }

@@ -6,17 +6,19 @@
  *  Implementation of a vector of real numbers.
  *
  *  This class is implemented to be immutable: once the client program
- *  initialize a Vector, it cannot change any of its fields
+ *  initializes a Vector, it cannot change any of its fields
  *  (d or data[i]) either directly or indirectly. Immutability is a
  *  very desirable feature of a data type.
  *
  *  % java Vector
- *     x     = [ 1.0 2.0 3.0 4.0 ]
- *     y     = [ 5.0 2.0 4.0 1.0 ]
- *     z     = [ 6.0 4.0 7.0 5.0 ]
- *   10z     = [ 60.0 40.0 70.0 50.0 ]
- *    |x|    = 5.477225575051661
- *   <x, y>  = 25.0
+ *     x       = (1.0, 2.0, 3.0, 4.0)
+ *     y       = (5.0, 2.0, 4.0, 1.0)
+ *     z       = (6.0, 4.0, 7.0, 5.0)
+ *   10z       = (60.0, 40.0, 70.0, 50.0)
+ *    |x|      = 5.477225575051661
+ *   <x, y>    = 25.0
+ *  dist(x, y) = 5.0990195135927845
+ *  dir(x)     = (0.18257418583505536, 0.3651483716701107, 0.5477225575051661, 0.7302967433402214)
  *
  *
  *  Note that Vector is also the name of an unrelated Java library class
@@ -50,26 +52,33 @@ public class Vector {
      * Initializes a d-dimensional zero vector.
      *
      * @param d the dimension of the vector
+     * @throws IllegalArgumentException if {@code d} is negative
      */
     public Vector(int d) {
+        if (d < 0) throw new IllegalArgumentException("dimension must be nonnegative");
         this.d = d;
         data = new double[d];
     }
 
     /**
-     * Initializes a vector from either an array or a vararg list.
-     * The vararg syntax supports a constructor that takes a variable number of
-     * arguments such as Vector x = new Vector(1.0, 2.0, 3.0, 4.0).
+     * Initializes a vector from an array or a variable number of coordinates.
+     * For example, {@code new Vector(1.0, 2.0, 3.0, 4.0)} creates a
+     * four-dimensional vector.
      *
-     * @param a  the array or vararg list
+     * @param  a the coordinates of the vector
+     * @throws IllegalArgumentException if any coordinate is NaN or infinite
      */
     public Vector(double... a) {
         d = a.length;
 
         // defensive copy so that client can't alter our copy of data[]
         data = new double[d];
-        for (int i = 0; i < d; i++)
+        for (int i = 0; i < d; i++) {
+            if (!Double.isFinite(a[i])) {
+                throw new IllegalArgumentException("coordinate must be finite");
+            }
             data[i] = a[i];
+        }
     }
 
     /**
@@ -160,37 +169,42 @@ public class Vector {
     }
 
     /**
-     * Returns the ith cartesian coordinate.
+     * Returns the ith Cartesian coordinate.
      *
      * @param  i the coordinate index
-     * @return the ith cartesian coordinate
+     * @return the ith Cartesian coordinate
+     * @throws IllegalArgumentException unless {@code 0 <= i < d}
      */
     public double cartesian(int i) {
+        if (i < 0 || i >= d) throw new IllegalArgumentException("invalid coordinate index: " + i);
         return data[i];
     }
 
     /**
-     * Returns the scalar-vector product of this vector and the specified scalar
+     * Returns the scalar-vector product of this vector and the specified scalar.
      *
      * @param  alpha the scalar
      * @return the vector whose value is {@code (alpha * this)}
+     * @throws IllegalArgumentException if {@code alpha} is NaN or infinite
      * @deprecated Replaced by {@link #scale(double)}.
      */
     @Deprecated
     public Vector times(double alpha) {
-        Vector c = new Vector(d);
-        for (int i = 0; i < d; i++)
-            c.data[i] = alpha * data[i];
-        return c;
+        return scale(alpha);
     }
 
     /**
-     * Returns the scalar-vector product of this vector and the specified scalar
+     * Returns the scalar-vector product of this vector and the specified scalar.
      *
      * @param  alpha the scalar
      * @return the vector whose value is {@code (alpha * this)}
+     * @throws IllegalArgumentException if {@code alpha} is NaN or infinite
+
      */
     public Vector scale(double alpha) {
+        if (!Double.isFinite(alpha)) {
+            throw new IllegalArgumentException("scalar must be finite");
+        }
         Vector c = new Vector(d);
         for (int i = 0; i < d; i++)
             c.data[i] = alpha * data[i];
@@ -204,21 +218,29 @@ public class Vector {
      * @throws ArithmeticException if this vector is the zero vector
      */
     public Vector direction() {
-        if (this.magnitude() == 0.0) throw new ArithmeticException("Zero-vector has no direction");
-        return this.times(1.0 / this.magnitude());
+        double magnitude = this.magnitude();
+        if (magnitude == 0.0) throw new ArithmeticException("Zero-vector has no direction");
+        return this.scale(1.0 / magnitude);
     }
 
 
     /**
      * Returns a string representation of this vector.
+     * The coordinates are enclosed in parentheses and separated by
+     * a comma and a space. A zero-dimensional vector is represented
+     * by {@code ()}.
      *
-     * @return a string representation of this vector, which consists of
-     *         the vector entries, separates by single spaces
+     * @return a string representation of this vector
      */
+    @Override
     public String toString() {
         StringBuilder s = new StringBuilder();
-        for (int i = 0; i < d; i++)
-            s.append(data[i] + " ");
+        s.append("(");
+        for (int i = 0; i < d; i++) {
+            if (i > 0) s.append(", ");
+            s.append(data[i]);
+        }
+        s.append(")");
         return s.toString();
     }
 
@@ -239,7 +261,7 @@ public class Vector {
         Vector z = x.plus(y);
         StdOut.println("   z       = " + z);
 
-        z = z.times(10.0);
+        z = z.scale(10.0);
         StdOut.println(" 10z       = " + z);
 
         StdOut.println("  |x|      = " + x.magnitude());

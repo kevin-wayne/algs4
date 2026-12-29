@@ -31,6 +31,8 @@ import java.util.Comparator;
  *  This implementation makes ~ &frac12; <em>n</em><sup>2</sup> compares to sort
  *  any array of length <em>n</em>, so it is not suitable for sorting large arrays.
  *  It performs exactly <em>n</em> exchanges.
+ *  With assertions enabled, checking each sorted prefix increases
+ *  the total number of compares to ~ <em>n</em><sup>2</sup>.
  *  <p>
  *  This sorting algorithm is not stable. It uses &Theta;(1) extra memory
  *  (not including the input array).

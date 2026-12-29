@@ -68,7 +68,8 @@ public class Edge implements Comparable<Edge> {
     }
 
     /**
-     * Returns the endpoint of this edge that is different from the given vertex.
+     * Returns the other endpoint of this edge.
+     * If this edge is a self-loop, returns {@code vertex}.
      *
      * @param  vertex one endpoint of this edge
      * @return the other endpoint of this edge

@@ -18,24 +18,7 @@ package edu.princeton.cs.algs4;
  *  the time that elapses between the start and end of a
  *  programming task (wall-clock time).
  *
- *  To measure the running time of a code fragment, construct a
- *  <code>Stopwatch</code> object, execute the code you want to time,
- *  and then call the <code>elapsedTime()</code> method to get the
- *  elapsed time in seconds.
- *  <pre>
- *
- *   Stopwatch stopwatch = new Stopwatch();
- *
- *   // do some computationally intensive calculation here
- *
- *   double time = stopwatch.elapsedTime();
- *  </pre>
- *  <p>
- *
  *  See {@link StopwatchCPU} for a version that measures CPU time.
- *  For additional documentation,
- *  see <a href="https://algs4.cs.princeton.edu/14analysis">Section 1.4</a> of
- *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
@@ -50,20 +33,19 @@ public class Stopwatch {
      * Initializes a new stopwatch.
      */
     public Stopwatch() {
-        start = System.currentTimeMillis();
+        start = System.nanoTime();
     }
 
 
     /**
-     * Returns the elapsed CPU time (in seconds) since the stopwatch was created.
+     * Returns the elapsed time in seconds since the stopwatch was created.
      *
-     * @return elapsed CPU time (in seconds) since the stopwatch was created
+     * @return the elapsed time in seconds
      */
     public double elapsedTime() {
-        long now = System.currentTimeMillis();
-        return (now - start) / 1000.0;
+        long now = System.nanoTime();
+        return (now - start) / 1_000_000_000.0;
     }
-
 
     /**
      * Unit tests the {@code Stopwatch} data type.

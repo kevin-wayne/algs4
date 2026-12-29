@@ -26,23 +26,31 @@ package edu.princeton.cs.algs4;
  *  <p>
  *  This implementation uses a linear probing hash table. It requires that
  *  the key type overrides the {@code equals()} and {@code hashCode()} methods.
- *  The expected time per <em>put</em>, <em>contains</em>, or <em>remove</em>
- *  operation is constant, subject to the uniform hashing assumption.
- *  The <em>size</em>, and <em>is-empty</em> operations take constant time.
- *  Construction takes constant time.
+ *  Under the uniform hashing assumption, the <em>get</em> and
+ *  <em>contains</em> operations take constant expected time.
+ *  The <em>put</em> and <em>remove</em> operations take constant
+ *  expected amortized time under the same assumption.
+ *  The <em>size</em> and <em>is-empty</em> operations take constant time.
+ *  The no-argument constructor takes constant time. The constructor with a
+ *  specified initial capacity takes time proportional to that capacity.
+ *  With assertions enabled, checking internal invariants in <em>remove</em>
+ *  takes &Theta;(<em>m</em>) expected time under the same assumption,
+ *  where <em>m</em> is the capacity
+ *  of the underlying arrays.
  *  <p>
  *  For additional documentation, see <a href="https://algs4.cs.princeton.edu/34hash">Section 3.4</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
  *  For other implementations, see {@link ST}, {@link BinarySearchST},
  *  {@link SequentialSearchST}, {@link BST}, {@link RedBlackBST}, and
- *  {@link SeparateChainingHashST},
+ *  {@link SeparateChainingHashST}.
  *
  *  @author Robert Sedgewick
  *  @author Kevin Wayne
+ *
+ *  @param <Key> the type of keys in this symbol table
+ *  @param <Value> the type of values in this symbol table
  */
 public class LinearProbingHashST<Key, Value> {
-
-    // must be a power of 2
     private static final int INIT_CAPACITY = 4;
 
     private int n;           // number of key-value pairs in the symbol table
@@ -62,8 +70,13 @@ public class LinearProbingHashST<Key, Value> {
      * Initializes an empty symbol table with the specified initial capacity.
      *
      * @param capacity the initial capacity
+     * @throws IllegalArgumentException if {@code capacity < 1}
      */
     public LinearProbingHashST(int capacity) {
+        if (capacity < 1) {
+            throw new IllegalArgumentException("initial capacity must be positive");
+        }
+
         m = capacity;
         n = 0;
         keys = (Key[])   new Object[m];
@@ -107,12 +120,13 @@ public class LinearProbingHashST<Key, Value> {
         return (key.hashCode() & 0x7fffffff) % m;
     }
 
-    // hash function for keys - returns value between 0 and m-1 (assumes m is a power of 2)
-    // (from Java 7 implementation, protects against poor quality hashCode() implementations)
+    // hash function for keys - returns value between 0 and m-1
+    // uses the bit-mixing function from Java 7's HashMap
     private int hash(Key key) {
         int h = key.hashCode();
-        h ^= (h >>> 20) ^ (h >>> 12) ^ (h >>> 7) ^ (h >>> 4);
-        return h & (m-1);
+        h ^= (h >>> 20) ^ (h >>> 12);
+        h ^= (h >>> 7) ^ (h >>> 4);
+        return Math.floorMod(h, m);
     }
 
     // resizes the hash table to the given capacity by re-hashing all of the keys
@@ -146,9 +160,10 @@ public class LinearProbingHashST<Key, Value> {
             return;
         }
 
-        // double table size if 50% full
-        if (n >= m/2) resize(2*m);
+        // double the table size if inserting a new key would exceed 50% occupancy
+        if (n >= m/2 && !contains(key)) resize(2*m);
 
+        // insert the key-value pair
         int i;
         for (i = hash(key); keys[i] != null; i = (i + 1) % m) {
             if (keys[i].equals(key)) {
@@ -241,6 +256,14 @@ public class LinearProbingHashST<Key, Value> {
             System.err.println("Hash table size m = " + m + "; array size n = " + n);
             return false;
         }
+
+        // check that the keys and values occupy the same n slots
+        int count = 0;
+        for (int i = 0; i < m; i++) {
+            if ((keys[i] == null) != (vals[i] == null)) return false;
+            if (keys[i] != null) count++;
+        }
+        if (count != n) return false;
 
         // check that each key in table can be found by get()
         for (int i = 0; i < m; i++) {

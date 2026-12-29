@@ -28,9 +28,9 @@ package edu.princeton.cs.algs4;
  *  using <em>heapsort</em>.
  *  <p>
  *  This implementation takes &Theta;(<em>n</em> log <em>n</em>) time
- *  to sort any array of length <em>n</em> (assuming comparisons
- *  take constant time). It makes at most
- *  2 <em>n</em> log<sub>2</sub> <em>n</em> compares.
+ *  in the worst case to sort any array of length <em>n</em>
+ *  (assuming key comparisons take constant time). It makes at most
+ *  2 <em>n</em> log<sub>2</sub> <em>n</em> comparisons.
  *  <p>
  *  This sorting algorithm is not stable.
  *  It uses &Theta;(1) extra memory (not including the input array).
@@ -71,7 +71,7 @@ public class Heap {
     ***************************************************************************/
 
     private static void sink(Comparable[] pq, int k, int n) {
-        while (2*k <= n) {
+        while (k <= n/2) {
             int j = 2*k;
             if (j < n && less(pq, j, j+1)) j++;
             if (!less(pq, k, j)) break;

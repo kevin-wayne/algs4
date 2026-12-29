@@ -6,7 +6,7 @@
  *                https://algs4.cs.princeton.edu/35applications/blocklist.txt
  *
  *  Reads a blocklist of words from a file. Then reads a list of
- *  words from standard input and print all those words that
+ *  words from standard input and prints all those words that
  *  are not in the first file.
  *
  *  % more tinyTale.txt
@@ -16,10 +16,11 @@
  *  it was the season of light it was the season of darkness
  *  it was the spring of hope it was the winter of despair
  *
- *  % more list.txt
+ *  % more blocklist.txt
  *  was it the of
  *
- *  % java BlockFilter list.txt < tinyTale.txt
+ *  % java BlockFilter blocklist.txt < tinyTale.txt
+ *  [one word per line]
  *  best times worst times
  *  age wisdom age foolishness
  *  epoch belief epoch incredulity
@@ -52,13 +53,14 @@ public class BlockFilter {
         SET<String> set = new SET<String>();
 
         // read in strings and add to set
-        In in = new In(args[0]);
-        while (!in.isEmpty()) {
-            String word = in.readString();
-            set.add(word);
+        try (In in = new In(args[0])) {
+            while (!in.isEmpty()) {
+                String word = in.readString();
+                set.add(word);
+            }
         }
 
-        // read in string from standard input, printing out all exceptions
+        // print words from standard input that are not in the blocklist
         while (!StdIn.isEmpty()) {
             String word = StdIn.readString();
             if (!set.contains(word))

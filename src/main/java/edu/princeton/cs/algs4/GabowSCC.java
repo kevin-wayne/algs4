@@ -1,18 +1,18 @@
 /******************************************************************************
  *  Compilation:  javac GabowSCC.java
- *  Execution:    java GabowSCC V E
+ *  Execution:    java GabowSCC filename.txt
  *  Dependencies: Digraph.java Stack.java TransitiveClosure.java StdOut.java
  *  Data files:   https://algs4.cs.princeton.edu/42digraph/tinyDG.txt
  *                https://algs4.cs.princeton.edu/42digraph/mediumDG.txt
  *                https://algs4.cs.princeton.edu/42digraph/largeDG.txt
  *
- *  Compute the strongly-connected components of a digraph using
+ *  Compute the strong components of a digraph using
  *  Gabow's algorithm (aka Cheriyan-Mehlhorn algorithm).
  *
  *  Runs in O(E + V) time.
  *
  *  % java GabowSCC tinyDG.txt
- *  5 components
+ *  5 strong components
  *  1
  *  0 2 3 4 5
  *  9 10 11 12
@@ -36,7 +36,7 @@ package edu.princeton.cs.algs4;
  *  Two vertices have the same component identifier if and only if they
  *  are in the same strong component.
  *  <p>
- *  This implementation uses the Gabow's algorithm.
+ *  This implementation uses Gabow's algorithm.
  *  The constructor takes &Theta;(<em>V</em> + <em>E</em>) time,
  *  where <em>V</em> is the number of vertices and <em>E</em> is
  *  the number of edges.
@@ -44,6 +44,11 @@ package edu.princeton.cs.algs4;
  *  It uses &Theta;(<em>V</em>) extra space (not including the digraph).
  *  For alternative implementations of the same API, see
  *  {@link KosarajuSharirSCC} and {@link TarjanSCC}.
+ *  <p>
+ *  With assertions enabled, the constructor verifies the result
+ *  using {@link TransitiveClosure}. This check takes
+ *  &Theta;(<em>V</em>(<em>V</em> + <em>E</em>)) time in the worst case
+ *  and uses &Theta;(<em>V</em><sup>2</sup>) extra space.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/42digraph">Section 4.2</a> of
@@ -58,7 +63,7 @@ public class GabowSCC {
     private int[] id;                // id[v] = id of strong component containing v
     private int[] preorder;          // preorder[v] = preorder of v
     private int pre;                 // preorder number counter
-    private int count;               // number of strongly-connected components
+    private int count;               // number of strong components
     private Stack<Integer> stack1;
     private Stack<Integer> stack2;
 
@@ -143,8 +148,21 @@ public class GabowSCC {
         return id[v];
     }
 
-    // does the id[] array contain the strongly connected components?
+    // does the id[] array contain the strong components?
     private boolean check(Digraph digraph) {
+
+        // check that the component identifiers are exactly 0 through count - 1
+        if (count < 0 || count > digraph.V()) return false;
+        boolean[] seen = new boolean[count];
+        for (int v = 0; v < digraph.V(); v++) {
+            if (id[v] < 0 || id[v] >= count) return false;
+            seen[id[v]] = true;
+        }
+        for (int i = 0; i < count; i++) {
+            if (!seen[i]) return false;
+        }
+
+        // check that stronglyConnected() is consistent with transitive closure
         TransitiveClosure tc = new TransitiveClosure(digraph);
         for (int v = 0; v < digraph.V(); v++) {
             for (int w = 0; w < digraph.V(); w++) {
@@ -172,9 +190,10 @@ public class GabowSCC {
         Digraph digraph = new Digraph(in);
         GabowSCC scc = new GabowSCC(digraph);
 
-        // number of connected components
+        // number of strong components
         int m = scc.count();
-        StdOut.println(m + " components");
+        if (m == 1) StdOut.println("1 strong component");
+        else        StdOut.println(m + " strong components");
 
         // compute list of vertices in each strong component
         Queue<Integer>[] components = (Queue<Integer>[]) new Queue[m];

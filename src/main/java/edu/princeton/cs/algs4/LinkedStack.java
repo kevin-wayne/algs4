@@ -32,6 +32,8 @@ import java.util.NoSuchElementException;
  *  linked-list nodes. See {@link Stack} for a version that uses a static nested class.
  *  The <em>push</em>, <em>pop</em>, <em>peek</em>, <em>size</em>, and <em>is-empty</em>
  *  operations all take constant time in the worst case.
+ *  With assertions enabled, the <em>push</em> and <em>pop</em>
+ *  operations take time proportional to the number of items in the stack.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/13stacks">Section 1.3</a> of

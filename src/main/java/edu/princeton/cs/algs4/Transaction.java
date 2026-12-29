@@ -16,6 +16,10 @@ import java.util.Comparator;
  *  The {@code Transaction} class is an immutable data type to encapsulate a
  *  commercial transaction with a customer name, date, and amount.
  *  <p>
+ *  The natural ordering of transactions is inconsistent with {@code equals()}.
+ *  Two transactions with the same amount compare as equal, even if they
+ *  have different customers or dates.
+ *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/12oop">Section 1.2</a> of
  *  <i>Algorithms, 4th Edition</i> by Robert Sedgewick and Kevin Wayne.
@@ -35,31 +39,39 @@ public class Transaction implements Comparable<Transaction> {
      * @param  who the person involved in this transaction
      * @param  when the date of this transaction
      * @param  amount the amount of this transaction
+     * @throws IllegalArgumentException if {@code who} or {@code when} is {@code null}
      * @throws IllegalArgumentException if {@code amount}
      *         is {@code Double.NaN}, {@code Double.POSITIVE_INFINITY},
      *         or {@code Double.NEGATIVE_INFINITY}
      */
     public Transaction(String who, Date when, double amount) {
-        if (Double.isNaN(amount) || Double.isInfinite(amount))
+        if (who == null)  throw new IllegalArgumentException("customer is null");
+        if (when == null) throw new IllegalArgumentException("date is null");
+        if (Double.isNaN(amount) || Double.isInfinite(amount)) {
             throw new IllegalArgumentException("Amount cannot be NaN or infinite");
+        }
+
         this.who    = who;
         this.when   = when;
-        this.amount = amount;
+        this.amount = amount + 0.0;  // to convert -0.0 to 0.0
     }
 
     /**
      * Initializes a new transaction by parsing a string of the form NAME DATE AMOUNT.
      *
      * @param  transaction the string to parse
-     * @throws IllegalArgumentException if {@code amount}
-     *         is {@code Double.NaN}, {@code Double.POSITIVE_INFINITY},
-     *         or {@code Double.NEGATIVE_INFINITY}
+     * @throws IllegalArgumentException if the transaction does not consist of
+     *         three whitespace-separated fields, if the date is invalid,
+     *         or if the amount is not a finite double
      */
     public Transaction(String transaction) {
-        String[] a = transaction.split("\\s+");
+        String[] a = transaction.trim().split("\\s+");
+        if (a.length != 3) {
+            throw new IllegalArgumentException("Invalid transaction");
+        }
         who    = a[0];
         when   = new Date(a[1]);
-        amount = Double.parseDouble(a[2]);
+        amount = Double.parseDouble(a[2]) + 0.0;
         if (Double.isNaN(amount) || Double.isInfinite(amount))
             throw new IllegalArgumentException("Amount cannot be NaN or infinite");
     }
