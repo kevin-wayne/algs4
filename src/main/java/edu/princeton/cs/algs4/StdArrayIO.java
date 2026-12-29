@@ -36,7 +36,7 @@
  *    0.00000   0.27000   0.00000
  *    0.24600   0.22400  -0.03600
  *    0.22200   0.17600   0.08930
- *    0.03200   0.73900   0.27000
+ *   -0.03200   0.73900   0.27000
  *
  *  4 3
  *  1 1 0
@@ -55,7 +55,7 @@ package edu.princeton.cs.algs4;
  *  standard output.
  *  <p>
  *  For additional documentation, see
- *  <a href="https://introcs.cs.princeton.edu/22libary">Section 2.2</a> of
+ *  <a href="https://introcs.cs.princeton.edu/22library">Section 2.2</a> of
  *  <i>Computer Science: An Interdisciplinary Approach</i>
  *  by Robert Sedgewick and Kevin Wayne.
  *
@@ -116,10 +116,21 @@ public class StdArrayIO {
      * Prints the 2D array of doubles to standard output.
      *
      * @param a the 2D array of doubles
+     * @throws IllegalArgumentException if the rows have different lengths
      */
     public static void print(double[][] a) {
         int m = a.length;
+        if (m == 0) {
+            StdOut.println("0 0");
+            return;
+        }
+
         int n = a[0].length;
+        for (int i = 1; i < m; i++) {
+            if (a[i].length != n)
+                throw new IllegalArgumentException("rows have different lengths");
+        }
+
         StdOut.println(m + " " + n);
         for (int i = 0; i < m; i++) {
             for (int j = 0; j < n; j++) {
@@ -179,10 +190,21 @@ public class StdArrayIO {
      * Print a 2D array of integers to standard output.
      *
      * @param a the 2D array of integers
+     * @throws IllegalArgumentException if the rows have different lengths
      */
     public static void print(int[][] a) {
         int m = a.length;
+        if (m == 0) {
+            StdOut.println("0 0");
+            return;
+        }
+
         int n = a[0].length;
+        for (int i = 1; i < m; i++) {
+            if (a[i].length != n)
+                throw new IllegalArgumentException("rows have different lengths");
+        }
+
         StdOut.println(m + " " + n);
         for (int i = 0; i < m; i++) {
             for (int j = 0; j < n; j++) {
@@ -242,10 +264,21 @@ public class StdArrayIO {
      * Prints a 2D array of booleans to standard output.
      *
      * @param a the 2D array of booleans
+     * @throws IllegalArgumentException if the rows have different lengths
      */
     public static void print(boolean[][] a) {
         int m = a.length;
+        if (m == 0) {
+            StdOut.println("0 0");
+            return;
+        }
+
         int n = a[0].length;
+        for (int i = 1; i < m; i++) {
+            if (a[i].length != n)
+                throw new IllegalArgumentException("rows have different lengths");
+        }
+
         StdOut.println(m + " " + n);
         for (int i = 0; i < m; i++) {
             for (int j = 0; j < n; j++) {
@@ -273,7 +306,7 @@ public class StdArrayIO {
         StdArrayIO.print(b);
         StdOut.println();
 
-        // read and print a matrix of doubles
+        // read and print a matrix of booleans
         boolean[][] d = StdArrayIO.readBoolean2D();
         StdArrayIO.print(d);
         StdOut.println();

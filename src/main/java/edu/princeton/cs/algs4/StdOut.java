@@ -127,9 +127,9 @@ public final class StdOut {
     }
 
    /**
-     * Prints an integer to standard output and then terminates the line.
+     * Prints a float to standard output and then terminates the line.
      *
-     * @param x the integer to print
+     * @param x the float to print
      */
     public static void println(float x) {
         out.println(x);

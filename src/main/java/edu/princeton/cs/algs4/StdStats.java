@@ -8,24 +8,27 @@
  *  The test client reads an array of real numbers from standard
  *  input, and computes the minimum, mean, maximum, and
  *  standard deviation.
- *
+ *  <p>
  *  The functions all throw a java.lang.IllegalArgumentException
  *  if the array passed in as an argument is null.
- *
+ *  <p>
  *  The floating-point functions all return NaN if any input is NaN.
- *
- *  Unlike Math.min() and Math.max(), the min() and max() functions
- *  do not differentiate between -0.0 and 0.0.
+ *  <p>
+ *  Like Math.min() and Math.max(), the min() and max() functions
+ *  treat -0.0 as strictly smaller than +0.0.
  *
  *  % more tiny.txt
  *  5
  *  3.0 1.0 2.0 5.0 4.0
  *
  *  % java StdStats < tiny.txt
- *         min   1.000
- *        mean   3.000
- *         max   5.000
- *     std dev   1.581
+ *         min      1.000
+ *        mean      3.000
+ *         max      5.000
+ *      stddev      1.581
+ *         var      2.500
+ *     stddevp      1.414
+ *        varp      2.000
  *
  *  Should these functions use varargs instead of array arguments?
  *
@@ -55,15 +58,14 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the maximum value in the array {@code a[]};
-     *         {@code Double.NEGATIVE_INFINITY} if no such value
+     *         {@code Double.NEGATIVE_INFINITY} if the array is empty
      */
     public static double max(double[] a) {
         validateNotNull(a);
 
         double max = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < a.length; i++) {
-            if (Double.isNaN(a[i])) return Double.NaN;
-            if (a[i] > max) max = a[i];
+            max = Math.max(max, a[i]);
         }
         return max;
     }
@@ -74,10 +76,10 @@ public final class StdStats {
      * @param  a the array
      * @param  lo the left endpoint of the subarray (inclusive)
      * @param  hi the right endpoint of the subarray (exclusive)
-     * @return the maximum value in the subarray {@code a[lo..hi)};
-     *         {@code Double.NEGATIVE_INFINITY} if no such value
+     * @return the maximum value in the subarray {@code a[lo..hi)}
+     *         or {@code Double.NEGATIVE_INFINITY} if the subarray is empty
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      */
     public static double max(double[] a, int lo, int hi) {
         validateNotNull(a);
@@ -85,8 +87,7 @@ public final class StdStats {
 
         double max = Double.NEGATIVE_INFINITY;
         for (int i = lo; i < hi; i++) {
-            if (Double.isNaN(a[i])) return Double.NaN;
-            if (a[i] > max) max = a[i];
+            max = Math.max(max, a[i]);
         }
         return max;
     }
@@ -96,14 +97,14 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the maximum value in the array {@code a[]};
-     *         {@code Integer.MIN_VALUE} if no such value
+     *         {@code Integer.MIN_VALUE} if the array is empty
      */
     public static int max(int[] a) {
         validateNotNull(a);
 
         int max = Integer.MIN_VALUE;
         for (int i = 0; i < a.length; i++) {
-            if (a[i] > max) max = a[i];
+            max = Math.max(max, a[i]);
         }
         return max;
     }
@@ -113,15 +114,14 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the minimum value in the array {@code a[]};
-     *         {@code Double.POSITIVE_INFINITY} if no such value
+     *         {@code Double.POSITIVE_INFINITY} if the array is empty
      */
     public static double min(double[] a) {
         validateNotNull(a);
 
         double min = Double.POSITIVE_INFINITY;
         for (int i = 0; i < a.length; i++) {
-            if (Double.isNaN(a[i])) return Double.NaN;
-            if (a[i] < min) min = a[i];
+            min = Math.min(min, a[i]);
         }
         return min;
     }
@@ -132,10 +132,11 @@ public final class StdStats {
      * @param  a the array
      * @param  lo the left endpoint of the subarray (inclusive)
      * @param  hi the right endpoint of the subarray (exclusive)
-     * @return the maximum value in the subarray {@code a[lo..hi)};
-     *         {@code Double.POSITIVE_INFINITY} if no such value
+     * @return the minimum value in the subarray {@code a[lo..hi)};
+     *         {@code Double.POSITIVE_INFINITY} if the subarray is empty,
+     *         or {@code Double.NaN} if any value in the subarray is NaN.
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      */
     public static double min(double[] a, int lo, int hi) {
         validateNotNull(a);
@@ -143,8 +144,7 @@ public final class StdStats {
 
         double min = Double.POSITIVE_INFINITY;
         for (int i = lo; i < hi; i++) {
-            if (Double.isNaN(a[i])) return Double.NaN;
-            if (a[i] < min) min = a[i];
+            min = Math.min(min, a[i]);
         }
         return min;
     }
@@ -154,14 +154,14 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the minimum value in the array {@code a[]};
-     *         {@code Integer.MAX_VALUE} if no such value
+     *         {@code Integer.MAX_VALUE} if the array is empty
      */
     public static int min(int[] a) {
         validateNotNull(a);
 
         int min = Integer.MAX_VALUE;
         for (int i = 0; i < a.length; i++) {
-            if (a[i] < min) min = a[i];
+            min = Math.min(min, a[i]);
         }
         return min;
     }
@@ -171,7 +171,7 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the average value in the array {@code a[]};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the array is empty
      */
     public static double mean(double[] a) {
         validateNotNull(a);
@@ -188,9 +188,9 @@ public final class StdStats {
      * @param lo the left endpoint of the subarray (inclusive)
      * @param hi the right endpoint of the subarray (exclusive)
      * @return the average value in the subarray {@code a[lo..hi)};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the subarray is empty
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      */
     public static double mean(double[] a, int lo, int hi) {
         validateNotNull(a);
@@ -208,13 +208,13 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the average value in the array {@code a[]};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the array is empty
      */
     public static double mean(int[] a) {
         validateNotNull(a);
 
         if (a.length == 0) return Double.NaN;
-        int sum = sum(a);
+        long sum = sum(a);
         return 1.0 * sum / a.length;
     }
 
@@ -223,7 +223,7 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the sample variance in the array {@code a[]};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the array contains fewer than two elements
      */
     public static double var(double[] a) {
         validateNotNull(a);
@@ -244,9 +244,9 @@ public final class StdStats {
      * @param lo the left endpoint of the subarray (inclusive)
      * @param hi the right endpoint of the subarray (exclusive)
      * @return the sample variance in the subarray {@code a[lo..hi)};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the subarray contains fewer than two elements
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      */
     public static double var(double[] a, int lo, int hi) {
         validateNotNull(a);
@@ -268,7 +268,7 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the sample variance in the array {@code a[]};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the array contains fewer than two elements
      */
     public static double var(int[] a) {
         validateNotNull(a);
@@ -286,7 +286,7 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the population variance in the array {@code a[]};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the array is empty
      */
     public static double varp(double[] a) {
         validateNotNull(a);
@@ -306,9 +306,9 @@ public final class StdStats {
      * @param lo the left endpoint of the subarray (inclusive)
      * @param hi the right endpoint of the subarray (exclusive)
      * @return the population variance in the subarray {@code a[lo..hi)};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the subarray is empty
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      */
     public static double varp(double[] a, int lo, int hi) {
         validateNotNull(a);
@@ -330,7 +330,7 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the sample standard deviation in the array {@code a[]};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the array contains fewer than two elements
      */
     public static double stddev(double[] a) {
         validateNotNull(a);
@@ -342,7 +342,7 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the sample standard deviation in the array {@code a[]};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the array contains fewer than two elements
      */
     public static double stddev(int[] a) {
         validateNotNull(a);
@@ -356,9 +356,9 @@ public final class StdStats {
      * @param lo the left endpoint of the subarray (inclusive)
      * @param hi the right endpoint of the subarray (exclusive)
      * @return the sample standard deviation in the subarray {@code a[lo..hi)};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the subarray contains fewer than two elements
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      */
     public static double stddev(double[] a, int lo, int hi) {
         validateNotNull(a);
@@ -373,7 +373,7 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the population standard deviation in the array;
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the array is empty
      */
     public static double stddevp(double[] a) {
         validateNotNull(a);
@@ -387,9 +387,9 @@ public final class StdStats {
      * @param lo the left endpoint of the subarray (inclusive)
      * @param hi the right endpoint of the subarray (exclusive)
      * @return the population standard deviation in the subarray {@code a[lo..hi)};
-     *         {@code Double.NaN} if no such value
+     *         {@code Double.NaN} if the subarray is empty
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      */
     public static double stddevp(double[] a, int lo, int hi) {
         validateNotNull(a);
@@ -403,7 +403,7 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the sum of all values in the array {@code a[]};
-     *         {@code 0.0} if no such value
+     *         {@code 0.0} if the array is empty
      */
     private static double sum(double[] a) {
         validateNotNull(a);
@@ -421,9 +421,9 @@ public final class StdStats {
      * @param lo the left endpoint of the subarray (inclusive)
      * @param hi the right endpoint of the subarray (exclusive)
      * @return the sum of all values in the subarray {@code a[lo..hi)};
-     *         {@code 0.0} if no such value
+     *         {@code 0.0} if the subarray is empty
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      */
     private static double sum(double[] a, int lo, int hi) {
         validateNotNull(a);
@@ -441,11 +441,11 @@ public final class StdStats {
      *
      * @param  a the array
      * @return the sum of all values in the array {@code a[]};
-     *         {@code 0.0} if no such value
+     *         {@code 0.0} if the array is empty
      */
-    private static int sum(int[] a) {
+    private static long sum(int[] a) {
         validateNotNull(a);
-        int sum = 0;
+        long sum = 0;
         for (int i = 0; i < a.length; i++) {
             sum += a[i];
         }
@@ -457,12 +457,22 @@ public final class StdStats {
      * (<em>n</em>-1, <em>a</em><sub><em>n</em>-1</sub>) to standard draw.
      *
      * @param a the array of values
+     * @throws IllegalArgumentException if {@code a} is {@code null} or any
+     *         value is NaN or infinite
      */
     public static void plotPoints(double[] a) {
         validateNotNull(a);
         int n = a.length;
+        if (n == 0) return;
+
+        for (int i = 0; i < n; i++) {
+            if (!Double.isFinite(a[i])) {
+                throw new IllegalArgumentException("invalid y-coordinate: " + a[i]);
+            }
+        }
+
         StdDraw.setXscale(-1, n);
-        StdDraw.setPenRadius(1.0 / (3.0 * n));
+        StdDraw.setPenRadius(1.0 / (6.0 * n));
         for (int i = 0; i < n; i++) {
             StdDraw.point(i, a[i]);
         }
@@ -475,27 +485,47 @@ public final class StdStats {
      * each <em>i</em> to standard draw.
      *
      * @param a the array of values
+     * @throws IllegalArgumentException if {@code a} is {@code null} or any
+     *         value is NaN or infinite
      */
     public static void plotLines(double[] a) {
         validateNotNull(a);
         int n = a.length;
+
+        for (int i = 0; i < n; i++) {
+            if (!Double.isFinite(a[i])) {
+                throw new IllegalArgumentException("invalid y-coordinate: " + a[i]);
+            }
+        }
+
+        if (n < 2) return;
+
         StdDraw.setXscale(-1, n);
-        StdDraw.setPenRadius();
+        StdDraw.setPenRadius(0.001);
         for (int i = 1; i < n; i++) {
             StdDraw.line(i-1, a[i-1], i, a[i]);
         }
     }
 
    /**
-     * Plots bars from (0, <em>a</em><sub><em>i</em></sub>) to
-     * (<em>a</em><sub><em>i</em></sub>) for each <em>i</em>
-     * to standard draw.
+     * Plots a vertical bar from {@code (i, 0)} to {@code (i, a[i])}
+     * for each index {@code i}.
      *
      * @param a the array of values
+     * @throws IllegalArgumentException if {@code a} is null or any height
+     *         is negative, NaN, or infinite
      */
     public static void plotBars(double[] a) {
         validateNotNull(a);
         int n = a.length;
+        if (n == 0) return;
+
+        for (int i = 0; i < n; i++) {
+            if (a[i] < 0.0 || !Double.isFinite(a[i])) {
+                throw new IllegalArgumentException("invalid bar height: " + a[i]);
+            }
+        }
+
         StdDraw.setXscale(-1, n);
         for (int i = 0; i < n; i++) {
             StdDraw.filledRectangle(i, a[i]/2, 0.25, a[i]/2);
@@ -516,11 +546,11 @@ public final class StdStats {
     }
 
 
-   /**
-     * Unit tests {@code StdStats}.
-     * Convert command-line arguments to array of doubles and call various methods.
+    /**
+     * Reads an integer n followed by n real numbers from standard input
+     * and prints summary statistics to standard output.
      *
-     * @param args the command-line arguments
+     * @param args the command-line arguments (none)
      */
     public static void main(String[] args) {
         double[] a = StdArrayIO.readDouble1D();

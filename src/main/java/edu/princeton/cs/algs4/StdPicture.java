@@ -55,6 +55,12 @@ package edu.princeton.cs.algs4;
  *   }
  *  </pre>
  *  <p>
+ *  If you are using {@code algs4.jar}, include the following
+ *  import statement at the beginning of your program:
+ *  <pre>
+ *  import edu.princeton.cs.algs4.StdPicture;
+ *  </pre>
+ *  <p>
  *  If you compile and execute the program, you should see a picture of a mandrill
  *  (a colorful monkey native to west-central Africa) in a window.
  *
@@ -81,8 +87,8 @@ package edu.princeton.cs.algs4;
  *  The first method reads an image in a supported file format
  *  (typically JPEG, PNG, GIF, TIFF, and BMP)
  *  and initializes the picture to that image.
- *  The second method initializes a <em>width</em>-by-<em>height</em>
- *  picture, with each pixel black.
+ *  The second method initializes a <em>width</em>-by-<em>height</em> picture,
+ *  with each pixel initially fully transparent (A, R, G, B) = (0, 0, 0, 0).
  *
  *  <p>
  *  <b>Getting and setting the colors of the individual pixels.</b>
@@ -133,35 +139,44 @@ package edu.princeton.cs.algs4;
  *  </ul>
  *  <p>
  *  The first method gets the alpha component of pixel (<em>col</em>, <em>row</em>).
- *  The second methods sets the alpha, red, green, and bluecomponents of
+ *  The second method sets the alpha, red, green, and blue components of
  *  pixel (<em>col</em>, <em>row</em>).
- *  The alpha value defines the transparency of a color, with 0 corresponding to
- *  completely transparent and 255 to completely opaque. If transparency is not
- *  explicitly used, the alpha value is 255.
+ *  An alpha value of 0 means fully transparent and 255 means fully opaque.
+ *  After a call to {@link #init(int, int)}, each pixel has an alpha value of 0.
+ *  A call to {@link #setRGB(int, int, int, int, int)} sets the alpha value
+ *  of the specified pixel to 255.
+ *  When you call {@link #setARGB(int, int, int)}, the high-order 8 bits
+ *  of the color specify the alpha value. For example, {@code 0xFFFF0000}
+ *  is opaque red and {@code 0x00FF0000} is transparent red.
  *
  *  <p><b>Saving files.</b>
- *  The {@code StdPicture} class supports writing images to a supported
- *  file format (typically JPEG, PNG, GIF, TIFF, and BMP).
- *  You can save the picture to a file two method:
- *  <ul>
- *  <li> {@link #save(String filename)}
- *  </ul>
- *
- *  <p>Alternatively, you can save the picture interactively
- *  by using the menu option <em>File → Save</em> from the picture window.
+ *  You can save the picture by calling {@link #save(String)}
+ *  or by choosing <em>File → Save</em> in the picture window.
+ *  After a successful save, the window title is the filename
+ *  without the directory path.
  *
  *  <p><b>File formats.</b>
- *  The {@code StdPicture} class supports reading and writing images to any of the
- *  file formats supported by {@link javax.imageio} (typically JPEG, PNG,
- *  GIF, TIFF, and BMP).
- *  The file extensions corresponding to JPEG, PNG, GIF, TIFF, and BMP,
- *  are {@code .jpg}, {@code .png}, {@code .gif}, {@code .tif},
- *  and {@code .bmp}, respectively.
- *  The file formats JPEG and BMP do not support transparency.
+ *  JPEG ({@code .jpg} or {@code .jpeg}), PNG ({@code .png}), and GIF
+ *  ({@code .gif}) are commonly used image formats.
+ *  You can read and write images in these three formats as well as
+ *  BMP ({@code .bmp}) and TIFF ({@code .tif} or {@code .tiff}).
+ *  Java determines the format from the image data when reading a picture
+ *  and from the filename extension when saving it.
+ *  JPEG and BMP do not support transparency.
  *
  *  <p><b>Memory usage.</b>
  *  A <em>W</em>-by-<em>H</em> picture uses ~ 4 <em>W H</em> bytes of memory,
  *  since the color of each pixel is encoded as a 32-bit <code>int</code>.
+ *
+ *  <p><b>Known limitations.</b>
+ *  On some versions of Java, {@code ImageIO.read()} incorrectly
+ *  decodes interlaced GIF images with 2, 3, or 4 rows.
+ *  Use PNG to avoid this problem.
+ *  <p>
+ *  On some versions of Java, reading a grayscale PNG image
+ *  with an alpha channel can yield different grayscale values
+ *  than reading the same image without an alpha channel,
+ *  even when every pixel is fully opaque.
  *
  *  <p><b>Additional documentation.</b>
  *  For additional documentation, see
@@ -185,7 +200,8 @@ public final class StdPicture {
 
    /**
      * Initializes a {@code width}-by-{@code height} picture, with {@code width} columns
-     * and {@code height} rows, where each pixel is black.
+     * and {@code height} rows.
+     * Each pixel is initially fully transparent (A, R, G, B) = (0, 0, 0, 0).
      *
      * @param width the width of the picture
      * @param height the height of the picture
@@ -193,48 +209,51 @@ public final class StdPicture {
      * @throws IllegalArgumentException if {@code height} is negative or zero
      */
     public static void init(int width, int height) {
-        if (picture.isVisible()) {
-            hide();
-            picture = new Picture(width, height);
-            show();
-        }
-        else {
-            picture = new Picture(width, height);
-        }
+        replacePicture(new Picture(width, height));
     }
 
-   /**
-     * Initializes the picture by reading a JPEG, PNG, GIF, BMP, or TIFF image
-     * from a file or URL.
-     * The filetype extension must be {@code .jpg}, {@code .png}, {@code .gif},
-     * {@code .bmp}, or {@code .tif}.
+    // Replace the current picture, preserving its visibility.
+    private static void replacePicture(Picture newPicture) {
+        boolean wasVisible = picture.isVisible();
+        picture.close();
+        picture = newPicture;
+        if (wasVisible) show();
+    }
+
+    /**
+     * Initializes the picture by reading an image from a local file,
+     * a classpath resource, or a URL.
+     * The image data determines the format. No filename extension is required.
+     * <p>
+     * For a local file, the window title is the filename without the
+     * directory path. For a resource or URL, the title is the supplied
+     * resource name or URL.
      *
-     * @param  filename the name of the file or URL
-     * @throws IllegalArgumentException if cannot read image
-     * @throws IllegalArgumentException if {@code name} is {@code null}
+     * @param  filename the filename, resource name, or URL
+     * @throws IllegalArgumentException if {@code filename} is {@code null} or empty
+     * @throws IllegalArgumentException if the image cannot be read
      */
     public static void read(String filename) {
         Picture newPicture = new Picture(filename);
 
-        // same dimension, so copy pixels instead of using new Picture and GUI
+        if (picture.isWindowDisposed()) {
+            picture = newPicture;
+            return;
+        }
+
+        // same dimensions, so copy the pixels and title and reuse the window
         if (newPicture.width() == picture.width() && newPicture.height() == picture.height()) {
             for (int col = 0; col < picture.width(); col++) {
                 for (int row = 0; row < picture.height(); row++) {
                     picture.setARGB(col, row, newPicture.getARGB(col, row));
                 }
             }
+            picture.setTitle(newPicture.getTitle());
+            if (picture.isVisible()) show();
         }
 
-        // different dimension, so need to use new Picture and GUI
-        else if (picture.isVisible()) {
-            hide();
-            picture = newPicture;
-            show();
-        }
-
-        // no GUI, so use the new Picture
         else {
-            picture = newPicture;
+            replacePicture(newPicture);
         }
     }
 
@@ -248,31 +267,45 @@ public final class StdPicture {
 
    /**
      * Displays the picture in a window on the screen.
+     * If the window is hidden, this method makes it visible again.
+     * If the window has been closed, call {@link #init(int, int)} or
+     * {@link #read(String)} to initialize a new picture first.
      */
     public static void show() {
         picture.show();
     }
 
    /**
-     * Hides the window containing the picture.
+     * Temporarily hides the window containing the picture.
+     * Call {@link #show()} to display it again.
+     * A hidden window can keep the program running. Call {@link #close()}
+     * when you are finished with the window.
      */
     public static void hide() {
         picture.hide();
     }
 
-    /**
+   /**
+     * Closes the window containing the picture, even if it is hidden.
+     * If no window has been created, this method has no effect.
+     * The picture can still be modified and saved. To display a new
+     * picture, call {@link #init(int, int)} or {@link #read(String)}
+     * before calling {@link #show()} again.
+     */
+    public static void close() {
+        picture.close();
+    }
+
+
+   /**
      * Pauses for t milliseconds. This method is intended to support computer animation.
+     * If interrupted, this method returns early and restores the
+     * current thread's interrupt status.
      * @param t number of milliseconds
      * @throws IllegalArgumentException if {@code t} is negative
      */
     public static void pause(int t) {
-        if (t < 0) throw new IllegalArgumentException("argument must be non-negative");
-        try {
-            Thread.sleep(t);
-        }
-        catch (InterruptedException e) {
-            System.out.println("Error sleeping");
-        }
+        picture.pause(t);
     }
 
    /**
@@ -350,7 +383,7 @@ public final class StdPicture {
      *
      * @param col the column index
      * @param row the row index
-     * @return the ARGB color of pixel ({@code col}, {@code row} as a 32-bit integer
+     * @return the ARGB color of pixel ({@code col}, {@code row}) as a 32-bit integer
      * @throws IndexOutOfBoundsException unless both {@code 0 <= col < width} and {@code 0 <= row < height}
      */
     public static int getARGB(int col, int row) {
@@ -445,17 +478,24 @@ public final class StdPicture {
     }
 
    /**
-     * Saves the picture to a file in a supported file format
-     * (typically JPEG, PNG, GIF, TIFF, and BMP).
-     * The filetype extension must be {@code .jpg}, {@code .png}, {@code .gif},
-     * {@code .bmp}, or {@code .tif}.
-     * If the file format does not support transparency (such as JPEG
-     * or BMP), it will be converted to be opaque (with purely
-     * transparent pixels converted to black).
+     * Saves the picture in the format specified by the filename extension.
+     * For example, use {@code picture.jpg} for JPEG, {@code picture.png}
+     * for PNG, or {@code picture.gif} for GIF.
+     * <p>
+     * When saving to a format that does not support transparency (such as
+     * JPEG or BMP), the image is drawn on a white background.
+     * GIF supports only fully transparent and fully opaque pixels.
+     * When saving as GIF, partially transparent pixels may become
+     * fully transparent. Use PNG to preserve partial transparency.
+     * <p>
+     * After a successful save, the window title is set to the filename
+     * without the directory path.
      *
-     * @param filename the name of the file
-     * @throws IllegalArgumentException if {@code filename} is {@code null}
-     * @throws IllegalArgumentException if {@code filename} is the empty string
+     * @param  filename the name of the file
+     * @throws IllegalArgumentException if {@code filename} is {@code null} or empty
+     * @throws IllegalArgumentException if {@code filename} denotes a directory
+     * @throws IllegalArgumentException if the extension is missing or unsupported
+     *         or the file cannot be written
      */
     public static void save(String filename) {
         picture.save(filename);

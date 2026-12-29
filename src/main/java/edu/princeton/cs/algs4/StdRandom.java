@@ -1,6 +1,6 @@
 /******************************************************************************
  *  Compilation:  javac StdRandom.java
- *  Execution:    java StdRandom
+ *  Execution:    java StdRandom n [seed]
  *  Dependencies: StdOut.java
  *
  *  A library of static methods to generate pseudo-random numbers from
@@ -8,29 +8,13 @@
  *  and exponential). Also includes a method for shuffling an array.
  *
  *
- *  %  java StdRandom 5
- *  seed = 1316600602069
- *  59 16.81826  true 8.83954  0
- *  32 91.32098  true 9.11026  0
- *  35 10.11874  true 8.95396  3
- *  92 32.88401  true 8.87089  0
- *  72 92.55791  true 9.46241  0
- *
- *  % java StdRandom 5
- *  seed = 1316600616575
- *  96 60.17070  true 8.72821  0
- *  79 32.01607  true 8.58159  0
- *  81 59.49065  true 9.10423  1
- *  96 51.65818  true 9.02102  0
- *  99 17.55771  true 8.99762  0
- *
  *  % java StdRandom 5 1316600616575
  *  seed = 1316600616575
- *  96 60.17070  true 8.72821  0
- *  79 32.01607  true 8.58159  0
- *  81 59.49065  true 9.10423  1
- *  96 51.65818  true 9.02102  0
- *  99 17.55771  true 8.99762  0
+ *  96 60.17070  true 8.72821 0 3 33998493219 GFAEBDC
+ *  57 73.80509  true 8.99622 1 1  2595903758 AGFCBED
+ *  63 93.76773  true 8.51875 0 2 81522385608 EFGADBC
+ *  49 63.44879 false 8.81778 0 0 38436163819 EAGDCBF
+ *  24 56.01686  true 8.84401 0 2 36408328748 ABFEDCG
  *
  *
  *  Remark
@@ -43,6 +27,12 @@
  *    - See http://www.honeylocust.com/RngPack/ for an industrial
  *      strength random number generator in Java.
  *
+ *    - Consider using compensated summation to improve robustness of
+ *      discrete() with floating-point probabilities
+ *
+ *    - for testing, if StdRandom.setSeed(107038380838084L) then first
+ *      call to StdRandom.uniformDouble() is exactly 0.0
+ *
  ******************************************************************************/
 
 package edu.princeton.cs.algs4;
@@ -51,9 +41,10 @@ import java.util.Random;
 
 /**
  *  The {@code StdRandom} class provides static methods for generating
- *  random number from various discrete and continuous distributions,
- *  including uniform, Bernoulli, geometric, Gaussian, exponential, Pareto,
- *  Poisson, and Cauchy. It also provides method for shuffling an
+ *  random numbers from various discrete and continuous distributions,
+ *  including uniform, Bernoulli, geometric, Gaussian, exponential,
+ *  Pareto type II (Lomax), Poisson, and Cauchy.
+ *  It also provides methods for shuffling an
  *  array or subarray and generating random permutations.
  *
  *  <p><b>Conventions.</b>
@@ -65,10 +56,14 @@ import java.util.Random;
  *  (inclusive) and ending at index <code>hi</code> (exclusive).
  *
  *  <p><b>Performance.</b>
- *  The methods all take constant expected time, except those that involve arrays.
- *  The <em>shuffle</em> method takes time linear in the subarray to be shuffled;
- *  the <em>discrete</em> methods take time linear in the length of the argument
- *  array.
+ *  Most methods take constant expected time.
+ *  The {@code poisson(lambda)} method takes expected time proportional
+ *  to {@code 1 + lambda}.
+ *  The {@code shuffle()} methods take time proportional to the number
+ *  of elements shuffled. The {@code discrete()} methods take expected
+ *  time proportional to the length of the input array.
+ *  Both {@code permutation(n)} and {@code permutation(n, k)} take
+ *  expected time proportional to {@code n}.
  *
  *  <p><b>Additional information.</b>
  *  For additional documentation,
@@ -81,8 +76,8 @@ import java.util.Random;
  */
 public final class StdRandom {
 
-    private static Random random;    // pseudo-random number generator
-    private static long seed;        // pseudo-random number generator seed
+    private static volatile Random random;  // pseudo-random number generator
+    private static long seed;               // pseudo-random number generator seed
 
     // static initializer
     static {
@@ -102,7 +97,7 @@ public final class StdRandom {
      *
      * @param s the seed
      */
-    public static void setSeed(long s) {
+    public static synchronized void setSeed(long s) {
         seed   = s;
         random = new Random(seed);
     }
@@ -112,7 +107,7 @@ public final class StdRandom {
      *
      * @return the seed
      */
-    public static long getSeed() {
+    public static synchronized long getSeed() {
         return seed;
     }
 
@@ -183,21 +178,15 @@ public final class StdRandom {
      */
     public static long uniformLong(long n) {
         if (n <= 0L) throw new IllegalArgumentException("argument must be positive: " + n);
+        if (n == 1L) return 0L;
 
-        // https://docs.oracle.com/javase/8/docs/api/java/util/Random.html#longs-long-long-long-
-        long r = random.nextLong();
-        long m = n - 1;
-
-        // power of two
-        if ((n & m) == 0L) {
-            return r & m;
-        }
-
-        // reject over-represented candidates
-        long u = r >>> 1;
-        while (u + m - (r = u % n) < 0L) {
-            u = random.nextLong() >>> 1;
-        }
+        // Use the high-order bits because the low-order bits have short periods.
+        // Keep just enough bits to represent n - 1.
+        int shift = Long.numberOfLeadingZeros(n - 1);
+        long r;
+        do {
+            r = random.nextLong() >>> shift;
+        } while (r >= n);
         return r;
     }
 
@@ -254,7 +243,7 @@ public final class StdRandom {
      * @param  a the left endpoint
      * @param  b the right endpoint
      * @return a random real number uniformly in [a, b)
-     * @throws IllegalArgumentException unless {@code a < b}
+     * @throws IllegalArgumentException unless both endpoints are finite and {@code a < b}
      * @deprecated Replaced by {@link #uniformDouble(double a, double b)}.
      */
     @Deprecated
@@ -264,14 +253,21 @@ public final class StdRandom {
 
     /**
      * Returns a random real number uniformly in [a, b).
+     * <p>
+     * Floating-point rounding can cause this method to return the upper
+     * endpoint {@code b}. For example, if {@code a = 1.0} and
+     * {@code b = Math.nextUp(a)}, then {@code a} is the only representable
+     * value in {@code [a, b)}, but the computed result can round up to {@code b}.
+     * Also, if {@code b - a} overflows, the result can be nonfinite even
+     * though both endpoints are finite.
      *
      * @param  a the left endpoint
      * @param  b the right endpoint
      * @return a random real number uniformly in [a, b)
-     * @throws IllegalArgumentException unless {@code a < b}
+     * @throws IllegalArgumentException unless both endpoints are finite and {@code a < b}
      */
     public static double uniformDouble(double a, double b) {
-        if (!(a < b)) {
+        if (!Double.isFinite(a) || !Double.isFinite(b) || !(a < b)) {
             throw new IllegalArgumentException("invalid range: [" + a + ", " + b + ")");
         }
         return a + uniform() * (b-a);
@@ -331,51 +327,70 @@ public final class StdRandom {
      * @param  sigma the standard deviation
      * @return a real number distributed according to the Gaussian distribution
      *         with mean {@code mu} and standard deviation {@code sigma}
+     * @throws IllegalArgumentException if either mu or sigma is nonfinite
+               or if {@code sigma < 0}
      */
     public static double gaussian(double mu, double sigma) {
+        if (!Double.isFinite(mu) || !Double.isFinite(sigma)) {
+            throw new IllegalArgumentException("mu and sigma must be finite");
+        }
+        if (sigma < 0.0) {
+            throw new IllegalArgumentException("sigma must be nonnegative: " + sigma);
+        }
+
         return mu + sigma * gaussian();
     }
 
     /**
-     * Returns a random integer from a geometric distribution with success
-     * probability <em>p</em>.
-     * The integer represents the number of independent trials
-     * before the first success.
+     * Returns a random integer from a geometric distribution.
+     * Each independent trial succeeds with probability {@code p}.
+     * The number of trials up to and including the first success has
+     * mean {@code 1/p}. If {@code p == 1.0}, the result is always {@code 1}.
      *
-     * @param  p the parameter of the geometric distribution
-     * @return a random integer from a geometric distribution with success
-     *         probability {@code p}; or {@code Integer.MAX_VALUE} if
-     *         {@code p} is (nearly) equal to {@code 1.0}.
-     * @throws IllegalArgumentException unless {@code p >= 0.0} and {@code p <= 1.0}
+     * @param p the probability of success on each trial
+     * @return the number of trials up to and including the first success,
+     *         capped at {@code Integer.MAX_VALUE}
+     * @throws IllegalArgumentException unless {@code 0.0 < p && p <= 1.0}
      */
     public static int geometric(double p) {
-        if (!(p >= 0)) {
+        if (!(p > 0)) {
             throw new IllegalArgumentException("probability p must be greater than 0: " + p);
         }
         if (!(p <= 1.0)) {
             throw new IllegalArgumentException("probability p must not be larger than 1: " + p);
         }
+        if (p == 1.0) return 1;
+
         // using algorithm given by Knuth
-        return (int) Math.ceil(Math.log(uniformDouble()) / Math.log(1.0 - p));
+        double u = 1.0 - uniformDouble();
+        return (int) (1 + Math.floor(Math.log(u) / Math.log1p(-p)));
     }
 
     /**
-     * Returns a random integer from a Poisson distribution with mean &lambda;.
+     * Returns a random integer from a Poisson distribution with mean
+     * {@code lambda}. The algorithm multiplies independent uniform samples
+     * until their product falls below {@code Math.exp(-lambda)}, so this
+     * threshold must be nonzero.
      *
-     * @param  lambda the mean of the Poisson distribution
+     * @param lambda the mean of the Poisson distribution
      * @return a random integer from a Poisson distribution with mean {@code lambda}
-     * @throws IllegalArgumentException unless {@code lambda > 0.0} and not infinite
+     * @throws IllegalArgumentException unless {@code lambda} is positive and finite
+     *         and {@code Math.exp(-lambda)} is nonzero
      */
     public static int poisson(double lambda) {
         if (!(lambda > 0.0))
             throw new IllegalArgumentException("lambda must be positive: " + lambda);
         if (Double.isInfinite(lambda))
             throw new IllegalArgumentException("lambda must not be infinite: " + lambda);
-        // using algorithm given by Knuth
+
+        // Knuth's algorithm
         // see http://en.wikipedia.org/wiki/Poisson_distribution
         int k = 0;
         double p = 1.0;
         double expLambda = Math.exp(-lambda);
+        if (expLambda == 0.0) {
+            throw new IllegalArgumentException("lambda is too large: " + lambda);
+        }
         do {
             k++;
             p *= uniformDouble();
@@ -384,27 +399,36 @@ public final class StdRandom {
     }
 
     /**
-     * Returns a random real number from the standard Pareto distribution.
+     * Returns a random real number from the Pareto type II (Lomax)
+     * distribution with shape parameter 1 and scale parameter 1.
+     * This is equivalent to calling {@code pareto(1.0)}.
      *
-     * @return a random real number from the standard Pareto distribution
+     * @return a nonnegative random real number from the Pareto type II
+     *         distribution with shape parameter 1 and scale parameter 1
      */
     public static double pareto() {
         return pareto(1.0);
     }
 
     /**
-     * Returns a random real number from a Pareto distribution with
-     * shape parameter &alpha;.
+     * Returns a random real number from the Pareto type II (Lomax)
+     * distribution with shape parameter &alpha; and scale parameter 1.
+     * For <em>x</em> &ge; 0, the probability that the result exceeds
+     * <em>x</em> is (1 + <em>x</em>)<sup>&minus;&alpha;</sup>.
      *
-     * @param  alpha shape parameter
-     * @return a random real number from a Pareto distribution with shape
-     *         parameter {@code alpha}
-     * @throws IllegalArgumentException unless {@code alpha > 0.0}
+     * @param  alpha the shape parameter
+     * @return a nonnegative random real number from the Pareto type II
+     *         distribution with shape parameter {@code alpha} and
+     *         scale parameter 1
+     * @throws IllegalArgumentException unless {@code alpha} is positive and finite
      */
     public static double pareto(double alpha) {
         if (!(alpha > 0.0))
             throw new IllegalArgumentException("alpha must be positive: " + alpha);
-        return Math.pow(1 - uniformDouble(), -1.0 / alpha) - 1.0;
+        if (Double.isInfinite(alpha))
+            throw new IllegalArgumentException("alpha must not be infinite: " + alpha);
+        // return Math.pow(1 - uniformDouble(), -1.0 / alpha) - 1.0;
+        return Math.expm1(-Math.log1p(-uniformDouble()) / alpha);
     }
 
     /**
@@ -435,7 +459,7 @@ public final class StdRandom {
                 throw new IllegalArgumentException("array entry " + i + " must be non-negative: " + probabilities[i]);
             sum += probabilities[i];
         }
-        if (sum > 1.0 + EPSILON || sum < 1.0 - EPSILON)
+        if (!(sum >= 1.0 - EPSILON && sum <= 1.0 + EPSILON))
             throw new IllegalArgumentException("sum of array entries does not approximately equal 1.0: " + sum);
 
         // the for loop may not return a value when both r is (nearly) 1.0 and when the
@@ -471,7 +495,7 @@ public final class StdRandom {
         }
         if (sum == 0)
             throw new IllegalArgumentException("at least one array entry must be positive");
-        if (sum >= Integer.MAX_VALUE)
+        if (sum > Integer.MAX_VALUE)
             throw new IllegalArgumentException("sum of frequencies overflows an int");
 
         // pick index i with probability proportional to frequency
@@ -494,11 +518,13 @@ public final class StdRandom {
      * @param  lambda the rate of the exponential distribution
      * @return a random real number from an exponential distribution with
      *         rate {@code lambda}
-     * @throws IllegalArgumentException unless {@code lambda > 0.0}
+     * @throws IllegalArgumentException unless {@code lambda > 0.0} and not infinite
      */
     public static double exponential(double lambda) {
         if (!(lambda > 0.0))
             throw new IllegalArgumentException("lambda must be positive: " + lambda);
+        if (Double.isInfinite(lambda))
+            throw new IllegalArgumentException("lambda must not be infinite: " + lambda);
         return -Math.log(1 - uniformDouble()) / lambda;
     }
 
@@ -509,7 +535,7 @@ public final class StdRandom {
      * @param  lambda the rate of the exponential distribution
      * @return a random real number from an exponential distribution with
      *         rate {@code lambda}
-     * @throws IllegalArgumentException unless {@code lambda > 0.0}
+     * @throws IllegalArgumentException unless {@code lambda} is positive and finite
      * @deprecated Replaced by {@link #exponential(double)}.
      */
      @Deprecated
@@ -592,7 +618,7 @@ public final class StdRandom {
      * @param  lo the left endpoint (inclusive)
      * @param  hi the right endpoint (exclusive)
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      *
      */
     public static void shuffle(Object[] a, int lo, int hi) {
@@ -614,7 +640,7 @@ public final class StdRandom {
      * @param  lo the left endpoint (inclusive)
      * @param  hi the right endpoint (exclusive)
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      */
     public static void shuffle(double[] a, int lo, int hi) {
         validateNotNull(a);
@@ -635,7 +661,7 @@ public final class StdRandom {
      * @param  lo the left endpoint (inclusive)
      * @param  hi the right endpoint (exclusive)
      * @throws IllegalArgumentException if {@code a} is {@code null}
-     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo < hi) && (hi <= a.length)}
+     * @throws IllegalArgumentException unless {@code (0 <= lo) && (lo <= hi) && (hi <= a.length)}
      */
     public static void shuffle(int[] a, int lo, int hi) {
         validateNotNull(a);
@@ -713,8 +739,13 @@ public final class StdRandom {
      * @param args the command-line arguments
      */
     public static void main(String[] args) {
+        if (args.length < 1 || args.length > 2) {
+            throw new IllegalArgumentException("Usage: java StdRandom n [seed]");
+        }
         int n = Integer.parseInt(args[0]);
+        if (n < 0) throw new IllegalArgumentException("n must be nonnegative");
         if (args.length == 2) StdRandom.setSeed(Long.parseLong(args[1]));
+
         double[] probabilities = { 0.5, 0.3, 0.1, 0.1 };
         int[] frequencies = { 5, 3, 1, 1 };
         String[] a = "A B C D E F G".split(" ");

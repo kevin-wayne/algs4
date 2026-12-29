@@ -16,7 +16,6 @@ import javax.sound.sampled.Clip;
 
 import java.io.File;
 import java.io.ByteArrayInputStream;
-import java.io.InputStream;
 import java.io.IOException;
 
 import java.net.URI;
@@ -80,6 +79,12 @@ import javax.sound.sampled.UnsupportedAudioFileException;
  *   }
  *  </pre>
  *  <p>
+ *  If you are using {@code algs4.jar}, include the following
+ *  import statement at the beginning of your program:
+ *  <pre>
+ *  import edu.princeton.cs.algs4.StdAudioStereo;
+ *  </pre>
+ *  <p>
  *  If you compile and execute the program, you should hear a pure tone
  *  whose frequency is <em>concert A</em> (440 Hz) in the left speaker
  *  and the pitch <em>A</em><sub>3</sub> (220 Hz) in the right speaker.
@@ -131,41 +136,37 @@ import javax.sound.sampled.UnsupportedAudioFileException;
  *  You can read and write audio files using the following methods:
  *  <ul>
  *  <li> {@link #read(String filename)}
+ *  <li> {@link #readLeft(String filename)}
+ *  <li> {@link #readRight(String filename)}
  *  <li> {@link #save(String filename, double[] samples)}
  *  <li> {@link #save(String filename, double[] samplesLeft, double[] samplesRight)}
  *  </ul>
  *  <p>
- *  The first method reads audio samples from an audio file
- *  (in WAVE, AU, AIFF, or MIDI format)
- *  and returns them as a double array with values between –1.0 and +1.0.
- *  The second two method saves the audio samples in the specified double array to an
- *  audio file (in WAVE, AU, or AIFF format), either in monaural or stereo.
+ *  The {@code read()} method returns an array of monaural samples
+ *  with values between –1.0 and +1.0.
+ *  The {@code readLeft()} and {@code readRight()} methods return
+ *  the samples in the left and right channels, respectively.
+ *  The {@code save()} method writes one channel per sample array.
  *
  *  <p>
  *  <b>Audio file formats.</b>
- *  {@code StdAudioStereo} relies on the
- *  <a href = "https://www.oracle.com/java/technologies/javase/jmf-211-formats.html">Java Media Framework</a>
- *  for reading, writing, and playing audio files. You should be able to read or play files
- *  in WAVE, AU, AIFF, and MIDI formats and save them to WAVE, AU, and AIFF formats.
- *  The file extensions corresponding to WAVE, AU, AIFF, and MIDI files
- *  are {@code .wav}, {@code .au}, {@code .aiff}, and {@code .midi},
- *  respectively.
- *  Some systems support additional audio file formats, but probably not MP3 or M4A.
+ *  This class uses the Java Sound API to read, write, and play audio files.
+ *  The formats available for reading and playback depend on the system
+ *  and typically include WAVE, AU, AIFF, and MIDI.
  *  <p>
- *  The Java Media Framework supports a variety of different <em>audio data formats</em>,
- *  which includes
+ *  An <em>audio data format</em> specifies
  *  <ul>
- *  <Li> the sampling rate (e.g., 44,100 Hz);
- *  <li> the number of bits per sample per channel (e.g., 8-bit or 16-bit);
- *  <li> the number of channels (e.g., monaural or stereo);
- *  <li> the byte ordering (e.g., little endian or big endian); and
- *  <li> the encoding scheme (typically linear PCM).
+ *  <li> the sampling rate (e.g., 44,100 Hz)
+ *  <li> the number of bits per sample per channel (e.g., 8 or 16)
+ *  <li> the number of channels (e.g., one for monaural or two for stereo)
+ *  <li> the byte order (little-endian or big-endian)
+ *  <li> the encoding scheme (e.g., linear PCM)
  *  </ul>
  *  <p>
- *  When saving files, {@code StdAudioStereo} uses a sampling rate of 44,100 Hz,
- *  16 bits per sample, stereo audio, little endian, and linear PCM encoding.
- *  When reading files, {@code StdAudioStereo} converts to a sammpling rate of 44,100 Hz,
- *  with 16 bits per sample.
+ *  When reading files, this class converts the audio to 16-bit signed
+ *  linear PCM at 44,100 Hz before returning the samples as doubles.
+ *  When saving files, it uses the same sampling rate and encoding.
+ *  The byte order is little-endian for WAVE and big-endian for AU and AIFF.
  *
  *  <p>
  *  <b>Recording audio.</b>
@@ -190,8 +191,15 @@ import javax.sound.sampled.UnsupportedAudioFileException;
  *  recorded left and right channels using
  *  {@code getRecordingLeft()} and {@code getRecordingRight()}.
  *  <p>
- *  {@code StdAudioStereo} does not currently support recording audio that calls
- *  {@code playInBackground()}.
+ *  When recording, {@link #play(String)} reads the audio file more than once.
+ *  The audio file must remain unchanged during playback.
+ *  <p>
+ *  Audio played by {@link #playInBackground(String)} is not recorded.
+ *  <p>
+ *  For thread safety, calls to {@link #startRecording()} and
+ *  {@link #stopRecording()} must not overlap each other or any
+ *  call to a {@code play()} method. The simplest way to ensure this
+ *  is to make these calls from the same thread.
  *  <p>
  *  <b>Playing audio files in a background thread.</b>
  *  You can use the following methods to play an audio file in a background thread
@@ -201,24 +209,30 @@ import javax.sound.sampled.UnsupportedAudioFileException;
  *  <li> {@link #stopInBackground()}
  *  </ul>
  *  <p>
- *  Each call to the first method plays the specified sound in a separate background
- *  thread. Unlike with the {@link play} methods, your program will not wait
- *  for the samples to finish playing before continuing.
- *  It supports playing an audio file in WAVE, AU, AIFF, or MIDI format.
- *  It is possible to play
- *  multiple audio files simultaneously (in separate background threads).
- *  The second method stops the playing of all audio in background threads.
+ *  Each call to {@link #playInBackground(String)} starts a separate
+ *  thread and returns without waiting for the file to finish playing.
+ *  You can play multiple files simultaneously.
+ *  To wait for a file to finish playing, use {@link #play(String)}.
+ *  To stop background playback, use {@link #stopInBackground()}.
+ *  <p>
+ *  If called from the main thread, background playback continues
+ *  after {@code main()} returns and prevents the Java virtual machine
+ *  from terminating normally until playback finishes.
  *  <p>
  *  <b>Draining standard audio.</b>
- *  On some systems, your Java program may terminate before all of the samples have been
- *  sent to the sound card. To prevent this, it is recommend that you call the
- *  following method to indicate that you are done using standard audio:
- *  <ul>
- *  <li> {@link #drain()}
- *  </ul>
+ *  The {@code play()} methods that take individual samples or arrays
+ *  of samples use an internal buffer. They can return before all
+ *  samples have been sent to the sound card.
  *  <p>
- *  The method drains any samples queued to the sound card that have not yet been
- *  sent to the sound card.
+ *  During normal shutdown of the Java virtual machine, the library
+ *  automatically calls {@link #drain()} if the audio output line is open.
+ *  You can usually omit the call to {@code drain()} at the end of
+ *  {@code main()}. Call {@code drain()} explicitly if you want to wait
+ *  for the buffered samples to play before continuing.
+ *  <p>
+ *  If the audio output line does not accept all buffered samples,
+ *  the method that tried to send them throws an {@link IllegalStateException}.
+ *  Any unsent samples in that buffer are discarded.
  *  <p>
  *  <b>Reference.</b>
  *  For additional documentation,
@@ -252,9 +266,9 @@ public final class StdAudioStereo {
     private static final boolean LEFT_CHANNEL  = false;
     private static final boolean RIGHT_CHANNEL = true;
 
-    private static SourceDataLine line;   // to play the sound
-    private static byte[] buffer;         // our internal buffer
-    private static int bufferSize = 0;    // number of samples currently in internal buffer
+    private static volatile SourceDataLine line;  // to play the sound
+    private static byte[] buffer;                 // our internal buffer
+    private static int bufferSize = 0;            // number of bytes currently in internal buffer
 
     // queue of background runnables
     private static LinkedList<BackgroundRunnable> backgroundRunnables = new LinkedList<>();
@@ -264,36 +278,59 @@ public final class StdAudioStereo {
     private static QueueOfDoubles recordedSamplesRight = null;
     private static boolean isRecording = false;
 
+    // Finish playing buffered samples when the JVM shuts down.
+    static {
+        Thread hook = new Thread(() -> {
+            if (line == null) return;
+            drain();
+
+            // On some systems, audio may still be playing after
+            // drain() returns. Allow time for playback to finish.
+            try {
+                Thread.sleep(100);
+            }
+            catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        try {
+            Runtime.getRuntime().addShutdownHook(hook);
+        }
+        catch (IllegalStateException e) {
+            // The JVM is already shutting down.
+        }
+    }
+
     private StdAudioStereo() {
         // can not instantiate
     }
 
-    // static initializer
-    static {
-        init();
-    }
 
-    // open up an audio stream
-    private static void init() {
+    // open the audio output line on the first call to play a sample
+    private static synchronized void init() {
+        if (line != null) return;
+        SourceDataLine output = null;
         try {
-            // 44,100 Hz, 16-bit audio, monaural, signed PCM, little endian
+            // 44,100 Hz, 16-bit audio, stereo, signed PCM, little endian
             AudioFormat format = new AudioFormat((float) SAMPLE_RATE, BITS_PER_SAMPLE, STEREO, SIGNED, LITTLE_ENDIAN);
             DataLine.Info info = new DataLine.Info(SourceDataLine.class, format);
 
-            line = (SourceDataLine) AudioSystem.getLine(info);
-            line.open(format, SAMPLE_BUFFER_SIZE * BYTES_PER_SAMPLE);
+            output = (SourceDataLine) AudioSystem.getLine(info);
+            output.open(format, SAMPLE_BUFFER_SIZE * BYTES_PER_SAMPLE);
 
             // the internal buffer is a fraction of the actual buffer size, this choice is arbitrary
             // it gets divided because we can't expect the buffered data to line up exactly with when
             // the sound card decides to push out its samples. The buffer length must be a multiple of 4.
             buffer = new byte[SAMPLE_BUFFER_SIZE * BYTES_PER_SAMPLE / 2];
-        }
-        catch (LineUnavailableException e) {
-            System.out.println(e.getMessage());
-        }
 
-        // no sound gets made before this call
-        line.start();
+            output.start();
+            line = output;
+        }
+        catch (LineUnavailableException | IllegalArgumentException e) {
+            if (output != null) output.close();
+            throw new IllegalStateException("could not open audio output line", e);
+        }
     }
 
     // get an AudioInputStream object from a file
@@ -309,19 +346,16 @@ public final class StdAudioStereo {
                 return AudioSystem.getAudioInputStream(file);
             }
 
-            // resource relative to .class file
-            InputStream is1 = StdAudioStereo.class.getResourceAsStream(filename);
-            if (is1 != null) {
-                return AudioSystem.getAudioInputStream(is1);
+            // look for the resource relative to the class, then at the classpath root
+            URL resource = StdAudioStereo.class.getResource(filename);
+            if (resource == null) {
+                resource = StdAudioStereo.class.getClassLoader().getResource(filename);
+            }
+            if (resource != null) {
+                return AudioSystem.getAudioInputStream(resource);
             }
 
-            // resource relative to classloader root
-            InputStream is2 = StdAudioStereo.class.getClassLoader().getResourceAsStream(filename);
-            if (is2 != null) {
-                return AudioSystem.getAudioInputStream(is2);
-            }
-
-            // from URL (including jar file)
+            // try the filename as a URL (including a jar URL)
             URI uri = new URI(filename);
             if (uri.isAbsolute()) {
                 URL url = uri.toURL();
@@ -330,21 +364,44 @@ public final class StdAudioStereo {
             else throw new IllegalArgumentException("could not read audio file '" + filename + "'");
         }
         catch (IOException | URISyntaxException e) {
-            throw new IllegalArgumentException("could not read audio file '" + filename + "'");
+            throw new IllegalArgumentException("could not read audio file '" + filename + "'", e);
         }
         catch (UnsupportedAudioFileException e) {
             throw new IllegalArgumentException("file of unsupported audio file format: '" + filename + "'", e);
         }
     }
 
-    /**
-     * Sends any queued samples to the sound card.
-     */
-    public static void drain() {
-        if (bufferSize > 0) {
-            line.write(buffer, 0, bufferSize);
-            bufferSize = 0;
+
+    // Discard the block on failure because some samples may have played.
+    private static void writeBuffer() {
+        int count = bufferSize;
+        bufferSize = 0;
+        try {
+            if (line.write(buffer, 0, count) != count) {
+                throw new IllegalStateException("incomplete audio write");
+            }
         }
+        catch (RuntimeException e) {
+            // Open a new line the next time a sample is played.
+            SourceDataLine failedLine = line;
+            line = null;
+            failedLine.close();
+            throw e;
+        }
+    }
+
+    /**
+     * Sends any buffered samples to the sound card and waits for the
+     * audio output line to drain. This method does nothing if the line
+     * has not been opened. This method does not wait for audio files
+     * started by {@link #playInBackground(String)} to finish playing.
+     *
+     * @throws IllegalStateException if the audio output line does not
+     *         accept all buffered samples
+     */
+    public static synchronized void drain() {
+        if (line == null) return;
+        if (bufferSize > 0) writeBuffer();
         line.drain();
     }
 
@@ -368,10 +425,14 @@ public final class StdAudioStereo {
      * @param  sampleRight the right sample to play
      * @throws IllegalArgumentException if either
      *         {@code sampleLeft} or {@code sampleRight} is {@code Double.NaN}
+     * @throws IllegalStateException if the audio output line cannot be opened
+     *         or does not accept all buffered samples
      */
-    public static void play(double sampleLeft, double sampleRight) {
+    public static synchronized void play(double sampleLeft, double sampleRight) {
         if (Double.isNaN(sampleLeft)) throw new IllegalArgumentException("sampleLeft is NaN");
         if (Double.isNaN(sampleRight)) throw new IllegalArgumentException("sampleRight is NaN");
+
+        if (line == null) init();
 
         // clip if outside [-1, +1]
         if (sampleLeft < -1.0) sampleLeft = -1.0;
@@ -398,10 +459,7 @@ public final class StdAudioStereo {
         buffer[bufferSize++] = (byte) (sRight >> 8);   // little endian
 
         // send to sound card if buffer is full
-        if (bufferSize >= buffer.length) {
-            line.write(buffer, 0, buffer.length);
-            bufferSize = 0;
-        }
+        if (bufferSize == buffer.length) writeBuffer();
     }
 
     /**
@@ -411,6 +469,8 @@ public final class StdAudioStereo {
      *
      * @param  sample the sample to play
      * @throws IllegalArgumentException if {@code sample} is {@code Double.NaN}
+     * @throws IllegalStateException if the audio output line cannot be opened
+     *         or does not accept all buffered samples
      */
     public static void play(double sample) {
         play(sample, sample);
@@ -423,9 +483,16 @@ public final class StdAudioStereo {
      * @param  samples the array of samples to play
      * @throws IllegalArgumentException if any sample is {@code Double.NaN}
      * @throws IllegalArgumentException if {@code samples} is {@code null}
+     * @throws IllegalStateException if the audio output line cannot be opened
+     *         or does not accept all buffered samples
      */
     public static void play(double[] samples) {
         if (samples == null) throw new IllegalArgumentException("argument to play() is null");
+
+        for (int i = 0; i < samples.length; i++) {
+            if (Double.isNaN(samples[i])) throw new IllegalArgumentException("sample is NaN");
+        }
+
         for (int i = 0; i < samples.length; i++) {
             play(samples[i]);
         }
@@ -441,6 +508,8 @@ public final class StdAudioStereo {
      * @throws IllegalArgumentException if either
      *         {@code samplesLeft} or {@code samplesRight} is {@code null}
      * @throws IllegalArgumentException if {@code samplesLeft.length != samplesRight.length}
+     * @throws IllegalStateException if the audio output line cannot be opened
+     *         or does not accept all buffered samples
      */
     public static void play(double[] samplesLeft, double[] samplesRight) {
         if (samplesLeft == null) throw new IllegalArgumentException("argument to play() is null");
@@ -448,55 +517,79 @@ public final class StdAudioStereo {
         if (samplesLeft.length != samplesRight.length) throw new IllegalArgumentException("left and right arrays have different lengths");
 
         for (int i = 0; i < samplesLeft.length; i++) {
+            if (Double.isNaN(samplesLeft[i])) throw new IllegalArgumentException("sample is NaN");
+        }
+
+        for (int i = 0; i < samplesRight.length; i++) {
+            if (Double.isNaN(samplesRight[i])) throw new IllegalArgumentException("sample is NaN");
+        }
+
+        for (int i = 0; i < samplesLeft.length; i++) {
             play(samplesLeft[i], samplesRight[i]);
         }
     }
 
     /**
-     * Plays an audio file (in WAVE, AU, AIFF, or MIDI format) and waits for it to finish.
+     * Plays an audio file (in WAVE, AU, AIFF, or MIDI format) and waits
+     * for it to finish.
+     * <p>
+     * When recording, this method reads the audio file more than once.
+     * The audio file must remain unchanged during playback.
+     * Do not start or stop a recording from another thread
+     * while the audio file is playing.
      *
      * @param filename the name of the audio file
      * @throws IllegalArgumentException if unable to play {@code filename}
      * @throws IllegalArgumentException if {@code filename} is {@code null}
+     * @throws IllegalStateException if the audio output line does not
+     *         accept all samples buffered before this call
      */
     public static void play(String filename) {
 
-        // may not work for streaming file formats
+        double[] recordingLeft = null;
+        double[] recordingRight = null;
         if (isRecording) {
-            double[] samplesLeft = readLeft(filename);
-            double[] samplesRight = readRight(filename);
-            for (double sample : samplesLeft)
-                recordedSamplesLeft.enqueue(sample);
-            for (double sample : samplesRight)
-                recordedSamplesRight.enqueue(sample);
+            recordingLeft = readLeft(filename);
+            recordingRight = readRight(filename);
         }
 
-        AudioInputStream ais = getAudioInputStreamFromFile(filename);
         SourceDataLine line = null;
         int BUFFER_SIZE = 4096; // 4K buffer
-        try {
+        try (AudioInputStream ais = getAudioInputStreamFromFile(filename)) {
             AudioFormat audioFormat = ais.getFormat();
             DataLine.Info info = new DataLine.Info(SourceDataLine.class, audioFormat);
             line = (SourceDataLine) AudioSystem.getLine(info);
             line.open(audioFormat);
+            drain();                 // finish earlier samples before playing the file
             line.start();
             byte[] samples = new byte[BUFFER_SIZE];
-            int count = 0;
+            int count;
             while ((count = ais.read(samples, 0, BUFFER_SIZE)) != -1) {
-                line.write(samples, 0, count);
+                if (line.write(samples, 0, count) != count) {
+                    throw new IOException("incomplete audio write");
+                }
             }
+            line.drain();
         }
         catch (IOException | LineUnavailableException e) {
-            System.out.println(e);
+            throw new IllegalArgumentException("could not play audio file '" + filename + "'", e);
         }
         finally {
             if (line != null) {
-                line.drain();
                 line.close();
             }
         }
-    }
 
+        // add samples to the recording only after successful playback
+        if (recordingLeft != null) {
+            synchronized (StdAudioStereo.class) {
+                for (double sample : recordingLeft)
+                    recordedSamplesLeft.enqueue(sample);
+                for (double sample : recordingRight)
+                    recordedSamplesRight.enqueue(sample);
+            }
+        }
+    }
 
     // helper method to read the left or right channel from the given audio file and return as a double[]
     private static double[] readChannel(String filename, boolean channel) {
@@ -504,34 +597,36 @@ public final class StdAudioStereo {
         int READ_BUFFER_SIZE = 4096;
 
         // create AudioInputStream from file
-        AudioInputStream fromAudioInputStream = getAudioInputStreamFromFile(filename);
-        AudioFormat fromAudioFormat = fromAudioInputStream.getFormat();
+        try (AudioInputStream fromAudioInputStream = getAudioInputStreamFromFile(filename)) {
+            AudioFormat fromAudioFormat = fromAudioInputStream.getFormat();
 
-        // normalize AudioInputStream to 44,100 Hz, 16-bit audio, stereo, signed PCM, little endian
-        // https://docs.oracle.com/javase/tutorial/sound/converters.html
-        AudioFormat toAudioFormat = new AudioFormat((float) SAMPLE_RATE, BITS_PER_SAMPLE, STEREO, SIGNED, LITTLE_ENDIAN);
-        if (!AudioSystem.isConversionSupported(toAudioFormat, fromAudioFormat)) {
-            throw new IllegalArgumentException("system cannot convert from " + fromAudioFormat + " to " + toAudioFormat);
-        }
-        AudioInputStream toAudioInputStream = AudioSystem.getAudioInputStream(toAudioFormat, fromAudioInputStream);
-
-        // extract the audio data and convert to a double[] with each sample between -1 and +1
-        try {
-            QueueOfDoubles queue = new QueueOfDoubles();
-            int count = 0;
-            byte[] bytes = new byte[READ_BUFFER_SIZE];
-            while ((count = toAudioInputStream.read(bytes, 0, READ_BUFFER_SIZE)) != -1) {
-                // little endian, stereo (perhaps, for a future version that supports stereo)
-                for (int i = 0; i < count/4; i++) {
-                    double left  = ((short) (((bytes[4*i + 1] & 0xFF) << 8) | (bytes[4*i + 0] & 0xFF))) / ((double) MAX_16_BIT);
-                    double right = ((short) (((bytes[4*i + 3] & 0xFF) << 8) | (bytes[4*i + 2] & 0xFF))) / ((double) MAX_16_BIT);
-                    if (channel == LEFT_CHANNEL) queue.enqueue(left);
-                    else                         queue.enqueue(right);
-                }
+            // normalize AudioInputStream to 44,100 Hz, 16-bit audio, stereo, signed PCM, little endian
+            // https://docs.oracle.com/javase/tutorial/sound/converters.html
+            AudioFormat toAudioFormat = new AudioFormat((float) SAMPLE_RATE, BITS_PER_SAMPLE, STEREO, SIGNED, LITTLE_ENDIAN);
+            if (!AudioSystem.isConversionSupported(toAudioFormat, fromAudioFormat)) {
+                throw new IllegalArgumentException("system cannot convert from " + fromAudioFormat + " to " + toAudioFormat);
             }
-            toAudioInputStream.close();
-            fromAudioInputStream.close();
-            return queue.toArray();
+
+            // resampling an empty audio stream can add silent samples
+            if (fromAudioInputStream.getFrameLength() == 0) return new double[0];
+
+            // extract the audio data and convert to a double[] with each sample between -1 and +1
+            try (AudioInputStream toAudioInputStream =
+                         AudioSystem.getAudioInputStream(toAudioFormat, fromAudioInputStream)) {
+                QueueOfDoubles queue = new QueueOfDoubles();
+                int count = 0;
+                byte[] bytes = new byte[READ_BUFFER_SIZE];
+                while ((count = toAudioInputStream.read(bytes, 0, READ_BUFFER_SIZE)) != -1) {
+                    // little endian, stereo (perhaps, for a future version that supports stereo)
+                    for (int i = 0; i < count/4; i++) {
+                        double left  = ((short) (((bytes[4*i + 1] & 0xFF) << 8) | (bytes[4*i + 0] & 0xFF))) / ((double) MAX_16_BIT);
+                        double right = ((short) (((bytes[4*i + 3] & 0xFF) << 8) | (bytes[4*i + 2] & 0xFF))) / ((double) MAX_16_BIT);
+                        if (channel == LEFT_CHANNEL) queue.enqueue(left);
+                        else                         queue.enqueue(right);
+                    }
+                }
+                return queue.toArray();
+            }
         }
         catch (IOException ioe) {
             throw new IllegalArgumentException("could not read audio file '" + filename + "'", ioe);
@@ -539,34 +634,36 @@ public final class StdAudioStereo {
     }
 
     /**
-     * Reads the audio samples (left channel) from an audio file
-     * (in WAVE, AU, AIFF, or MIDI format)
-     * and returns them as a double array with values between –1.0 and +1.0.
-     * The file can be any audio file supported by the Java Media Framework;
-     * if the audio data format is monaural,
-     * then {@link readLeft(String filename)}
-     * and {@link readRight(String filename)}
-     * will return the same sequence of values.
+     * Reads the samples in the left channel of an audio file
+     * (in WAVE, AU, AIFF, or MIDI format) and returns them as an
+     * array of doubles with values between –1.0 and +1.0.
+     * The audio is converted to 16-bit signed linear PCM at 44,100 Hz.
+     * If the audio is monaural, {@link #readLeft(String filename)}
+     * and {@link #readRight(String filename)} return the same sequence of samples.
      *
      * @param  filename the name of the audio file
-     * @return the array of samples
+     * @return the array of samples in the left channel
+     * @throws IllegalArgumentException if {@code filename} is {@code null}
+     * @throws IllegalArgumentException if the file cannot be read or
+     *         the audio format or conversion is unsupported
      */
     public static double[] readLeft(String filename) {
         return readChannel(filename, LEFT_CHANNEL);
     }
 
     /**
-     * Reads the audio samples (right channel) from an audio file
-     * (in WAVE, AU, AIFF, or MIDI format)
-     * and returns them as a double array with values between –1.0 and +1.0.
-     * The file can be any audio file supported by the Java Media Framework;
-     * if the audio data format is monaural,
-     * then {@link readLeft(String filename)}
-     * and {@link readRight(String filename)}
-     * will return the same sequence of values.
+     * Reads the samples in the right channel of an audio file
+     * (in WAVE, AU, AIFF, or MIDI format) and returns them as an
+     * array of doubles with values between –1.0 and +1.0.
+     * The audio is converted to 16-bit signed linear PCM at 44,100 Hz.
+     * If the audio is monaural, {@link #readLeft(String filename)}
+     * and {@link #readRight(String filename)} return the same sequence of samples.
      *
      * @param  filename the name of the audio file
-     * @return the array of samples
+     * @return the array of samples in the right channel
+     * @throws IllegalArgumentException if {@code filename} is {@code null}
+     * @throws IllegalArgumentException if the file cannot be read or
+     *         the audio format or conversion is unsupported
      */
     public static double[] readRight(String filename) {
         return readChannel(filename, RIGHT_CHANNEL);
@@ -574,49 +671,51 @@ public final class StdAudioStereo {
 
 
     /**
-     * Reads the audio samples from a file (in WAVE, AU, AIFF, or MIDI format)
-     * and returns them as a double array with values between –1.0 and +1.0.
-     * The samples returned use 16-bit audio data, a sampling rate of 44,100,
-     * and monaural audio.
-     * The file can be any audio file supported by the Java Media Framework;
-     * if the audio data format is stereo, it is first converted
-     * to monaural.
+     * Reads the samples from an audio file (in WAVE, AU, AIFF, or MIDI format)
+     * and returns them as an array of doubles with values between –1.0 and +1.0.
+     * The audio is converted to 16-bit signed linear PCM at 44,100 Hz.
+     * If the audio is stereo, it is converted to monaural.
      *
      * @param  filename the name of the audio file
-     * @return the array of samples
+     * @return the array of monaural samples
+     * @throws IllegalArgumentException if {@code filename} is {@code null}
+     * @throws IllegalArgumentException if the file cannot be read or
+     *         the audio format or conversion is unsupported
      */
     public static double[] read(String filename) {
         // 4K buffer (must be a multiple of 2 for monaural)
         int READ_BUFFER_SIZE = 4096;
 
         // create AudioInputStream from file
-        AudioInputStream fromAudioInputStream = getAudioInputStreamFromFile(filename);
-        AudioFormat fromAudioFormat = fromAudioInputStream.getFormat();
+        try (AudioInputStream fromAudioInputStream = getAudioInputStreamFromFile(filename)) {
+            AudioFormat fromAudioFormat = fromAudioInputStream.getFormat();
 
-        // normalize AudioInputStream to 44,100 Hz, 16-bit audio, monaural, signed PCM, little endian
-        // https://docs.oracle.com/javase/tutorial/sound/converters.html
-        AudioFormat toAudioFormat = new AudioFormat((float) SAMPLE_RATE, BITS_PER_SAMPLE, MONAURAL, SIGNED, LITTLE_ENDIAN);
-        if (!AudioSystem.isConversionSupported(toAudioFormat, fromAudioFormat)) {
-            throw new IllegalArgumentException("system cannot convert from " + fromAudioFormat + " to " + toAudioFormat);
-        }
-        AudioInputStream toAudioInputStream = AudioSystem.getAudioInputStream(toAudioFormat, fromAudioInputStream);
-
-        // extract the audio data and convert to a double[] with each sample between -1 and +1
-        try {
-            QueueOfDoubles queue = new QueueOfDoubles();
-            int count = 0;
-            byte[] bytes = new byte[READ_BUFFER_SIZE];
-            while ((count = toAudioInputStream.read(bytes, 0, READ_BUFFER_SIZE)) != -1) {
-
-                // little endian, monaural
-                for (int i = 0; i < count/2; i++) {
-                    double sample = ((short) (((bytes[2*i+1] & 0xFF) << 8) | (bytes[2*i] & 0xFF))) / ((double) MAX_16_BIT);
-                    queue.enqueue(sample);
-                }
+            // normalize AudioInputStream to 44,100 Hz, 16-bit audio, monaural, signed PCM, little endian
+            // https://docs.oracle.com/javase/tutorial/sound/converters.html
+            AudioFormat toAudioFormat = new AudioFormat((float) SAMPLE_RATE, BITS_PER_SAMPLE, MONAURAL, SIGNED, LITTLE_ENDIAN);
+            if (!AudioSystem.isConversionSupported(toAudioFormat, fromAudioFormat)) {
+                throw new IllegalArgumentException("system cannot convert from " + fromAudioFormat + " to " + toAudioFormat);
             }
-            toAudioInputStream.close();
-            fromAudioInputStream.close();
-            return queue.toArray();
+
+            // resampling an empty audio stream can add silent samples
+            if (fromAudioInputStream.getFrameLength() == 0) return new double[0];
+
+            // extract the audio data and convert to a double[] with each sample between -1 and +1
+            try (AudioInputStream toAudioInputStream =
+                         AudioSystem.getAudioInputStream(toAudioFormat, fromAudioInputStream)) {
+                QueueOfDoubles queue = new QueueOfDoubles();
+                int count = 0;
+                byte[] bytes = new byte[READ_BUFFER_SIZE];
+                while ((count = toAudioInputStream.read(bytes, 0, READ_BUFFER_SIZE)) != -1) {
+
+                    // little endian, monaural
+                    for (int i = 0; i < count/2; i++) {
+                        double sample = ((short) (((bytes[2*i+1] & 0xFF) << 8) | (bytes[2*i] & 0xFF))) / ((double) MAX_16_BIT);
+                        queue.enqueue(sample);
+                    }
+                }
+                return queue.toArray();
+            }
         }
         catch (IOException ioe) {
             throw new IllegalArgumentException("could not read audio file '" + filename + "'", ioe);
@@ -657,20 +756,20 @@ public final class StdAudioStereo {
     }
 
     /**
-     * Saves the audio samples as an <em>monaural</em> audio file
-     * (in WAV, AU, or AIFF format).
-     * The file extension type must be either {@code .wav}, {@code .au},
-     * or {@code .aiff}.
-     * The audio data format uses a sampling rate of 44,100 Hz, 16-bit audio,
-     * monaural, signed PCM, ands little endian.
+     * Saves the samples as a monaural audio file in WAVE, AU, or AIFF format.
+     * The file contains 16-bit signed linear PCM audio sampled at 44,100 Hz.
+     * The filename extension must be {@code .wav}, {@code .au}, {@code .aif},
+     * or {@code .aiff}, in all lowercase or all uppercase.
+     * Samples outside the range {@code [-1.0, +1.0]} are clipped to the
+     * nearest endpoint.
      *
      * @param  filename the name of the audio file
-     * @param  samples the array of samples to save
-     * @throws IllegalArgumentException if unable to save {@code filename}
+     * @param  samples the audio samples
+     * @throws IllegalArgumentException if {@code filename} is {@code null} or empty
      * @throws IllegalArgumentException if {@code samples} is {@code null}
-     * @throws IllegalArgumentException if {@code filename} is {@code null}
-     * @throws IllegalArgumentException if {@code filename} extension is not
-     *         {@code .wav}, {@code .au}, or {@code .aiff}.
+     * @throws IllegalArgumentException if any sample is {@code Double.NaN}
+     * @throws IllegalArgumentException if the extension is unsupported
+     *         or the file cannot be written
      */
     public static void save(String filename, double[] samples) {
         if (filename == null) {
@@ -688,8 +787,7 @@ public final class StdAudioStereo {
         AudioFormat format = new AudioFormat(SAMPLE_RATE, 16, MONAURAL, SIGNED, LITTLE_ENDIAN);
         byte[] data = new byte[2 * samples.length];
         for (int i = 0; i < samples.length; i++) {
-            int temp = (short) (samples[i] * MAX_16_BIT);
-            if (samples[i] == 1.0) temp = Short.MAX_VALUE;   // special case since 32768 not a short
+            int temp = toPCM16(samples[i]);
             data[2*i + 0] = (byte) temp;
             data[2*i + 1] = (byte) (temp >> 8);   // little endian
         }
@@ -700,22 +798,22 @@ public final class StdAudioStereo {
 
 
     /**
-     * Saves the stereo samples as a <em>stereo</em> audio file
-     * (in WAV, AU, or AIFF format).
-     * The file extension type must be either {@code .wav}, {@code .au},
-     * or {@code .aiff}.
-     * The audio data format uses a sampling rate of 44,100 Hz, 16-bit audio,
-     * stereo, signed PCM, ands little endian.
+     * Saves the samples as a stereo audio file in WAVE, AU, or AIFF format.
+     * Each channel contains 16-bit signed linear PCM audio sampled at 44,100 Hz.
+     * The filename extension must be {@code .wav}, {@code .au}, {@code .aif},
+     * or {@code .aiff}, in all lowercase or all uppercase.
+     * Samples outside the range {@code [-1.0, +1.0]} are clipped to the
+     * nearest endpoint.
      *
      * @param  filename the name of the audio file
-     * @param  samplesLeft the array of samples in left channel to save
-     * @param  samplesRight the array of samples in right channel to save
-     * @throws IllegalArgumentException if unable to save {@code filename}
-     * @throws IllegalArgumentException if {@code samplesLeft} is {@code null}
-     * @throws IllegalArgumentException if {@code samplesRight} is {@code null}
-     * @throws IllegalArgumentException if {@code samplesLeft.length != samplesRight.length}
-     * @throws IllegalArgumentException if {@code filename} extension is not
-     *         {@code .wav}, {@code .au}, or {@code .aiff}.
+     * @param  samplesLeft the samples in the left channel
+     * @param  samplesRight the samples in the right channel
+     * @throws IllegalArgumentException if {@code filename} is {@code null} or empty
+     * @throws IllegalArgumentException if either sample array is {@code null}
+     * @throws IllegalArgumentException if the arrays have different lengths
+     * @throws IllegalArgumentException if any sample is {@code Double.NaN}
+     * @throws IllegalArgumentException if the extension is unsupported
+     *         or the file cannot be written
      */
     public static void save(String filename, double[] samplesLeft, double[] samplesRight) {
         if (filename == null) {
@@ -731,14 +829,12 @@ public final class StdAudioStereo {
             throw new IllegalArgumentException("input arrays have different lengths");
         }
         // assumes 16-bit samples with sample rate = 44,100 Hz
-        // use 16-bit audio, monaural, signed PCM, little Endian
+        // use 16-bit audio, stereo, signed PCM, little endian
         AudioFormat format = new AudioFormat(SAMPLE_RATE, 16, STEREO, SIGNED, LITTLE_ENDIAN);
         byte[] data = new byte[4 * samplesLeft.length];
         for (int i = 0; i < samplesLeft.length; i++) {
-            int tempLeft = (short) (samplesLeft[i] * MAX_16_BIT);
-            int tempRight = (short) (samplesRight[i] * MAX_16_BIT);
-            if (samplesLeft[i] == 1.0) tempLeft = Short.MAX_VALUE;   // special case since 32768 not a short
-            if (samplesRight[i] == 1.0) tempRight = Short.MAX_VALUE;
+            int tempLeft = toPCM16(samplesLeft[i]);
+            int tempRight = toPCM16(samplesRight[i]);
             data[4*i + 0] = (byte) tempLeft;
             data[4*i + 1] = (byte) (tempLeft >> 8);   // little endian
             data[4*i + 2] = (byte) tempRight;
@@ -749,8 +845,23 @@ public final class StdAudioStereo {
         save(filename, data, format, samplesLeft.length);
     }
 
+    // helper method to clamp samples before saving
+    private static short toPCM16(double sample) {
+        if (Double.isNaN(sample)) throw new IllegalArgumentException("sample is NaN");
+        if (sample >=  1.0) return Short.MAX_VALUE;
+        if (sample <= -1.0) return Short.MIN_VALUE;
+        return (short) (sample * MAX_16_BIT);
+    }
+
+
     /**
-     * Stops the playing of all audio files in background threads.
+     * Stops background playback and discards samples still queued on each
+     * background audio line. Samples already sent to the mixer may still play.
+     * <p>
+     * If a background thread is blocked while opening or reading
+     * an audio file from a URL, it may continue to run until the
+     * underlying I/O operation completes. This can prevent the
+     * Java program from terminating.
      */
     public static synchronized void stopInBackground() {
         for (BackgroundRunnable runnable : backgroundRunnables) {
@@ -762,12 +873,14 @@ public final class StdAudioStereo {
     /**
      * Plays an audio file (in WAVE, AU, AIFF, or MIDI format) in its own
      * background thread. Multiple audio files can be played simultaneously.
+     * <p>
+     * Errors opening or playing the file are reported by the
+     * background thread.
      *
      * @param filename the name of the audio file
-     * @throws IllegalArgumentException if unable to play {@code filename}
      * @throws IllegalArgumentException if {@code filename} is {@code null}
      */
-    public static synchronized void playInBackground(final String filename) {
+    public static synchronized void playInBackground(String filename) {
         BackgroundRunnable runnable = new BackgroundRunnable(filename);
         new Thread(runnable).start();
         backgroundRunnables.add(runnable);
@@ -777,7 +890,13 @@ public final class StdAudioStereo {
         private volatile boolean exit = false;
         private final String filename;
 
+        // accessed while holding the StdAudioStereo.class lock
+        private SourceDataLine activeLine;
+
         public BackgroundRunnable(String filename) {
+            if (filename == null) {
+                throw new IllegalArgumentException("filename is null");
+            }
             this.filename = filename;
         }
 
@@ -785,37 +904,57 @@ public final class StdAudioStereo {
         // play a wav or aif file
         // javax.sound.sampled.Clip fails for long clips (on some systems)
         public void run() {
-            AudioInputStream ais = getAudioInputStreamFromFile(filename);
+            if (exit) return;
 
             SourceDataLine line = null;
             int BUFFER_SIZE = 4096; // 4K buffer
 
-            try {
+            try (AudioInputStream ais = getAudioInputStreamFromFile(filename)) {
+                if (exit) return;
+
                 AudioFormat audioFormat = ais.getFormat();
                 DataLine.Info info = new DataLine.Info(SourceDataLine.class, audioFormat);
                 line = (SourceDataLine) AudioSystem.getLine(info);
                 line.open(audioFormat);
                 line.start();
-                byte[] samples = new byte[BUFFER_SIZE];
-                int count = 0;
-                while (!exit && (count = ais.read(samples, 0, BUFFER_SIZE)) != -1) {
-                    line.write(samples, 0, count);
+
+                synchronized (StdAudioStereo.class) {
+                    if (exit) return;
+                    activeLine = line;
                 }
+
+                byte[] samples = new byte[BUFFER_SIZE];
+                while (!exit) {
+                    int count = ais.read(samples, 0, BUFFER_SIZE);
+                    if (exit || count == -1) break;
+                    int written = line.write(samples, 0, count);
+                    if (written != count && !exit) {
+                        throw new IOException("incomplete audio write");
+                    }
+                }
+
+                // finish playing queued samples only on normal completion
+                if (!exit) line.drain();
             }
-            catch (IOException | LineUnavailableException e) {
-                System.out.println(e);
+            catch (IOException | LineUnavailableException | IllegalArgumentException e) {
+                System.err.println(e);
             }
             finally {
-                if (line != null) {
-                    line.drain();
-                    line.close();
+                synchronized (StdAudioStereo.class) {
+                    backgroundRunnables.remove(this);
                 }
-                backgroundRunnables.remove(this);
+                if (line != null && line.isOpen()) line.close();
             }
         }
 
+        // called by stopInBackground() while holding the StdAudioStereo.class lock
         public void stop() {
             exit = true;
+            if (activeLine != null) {
+                activeLine.stop();
+                activeLine.flush();
+                activeLine.close();
+            }
         }
     }
 
@@ -834,16 +973,15 @@ public final class StdAudioStereo {
     public static synchronized void loopInBackground(String filename) {
         if (filename == null) throw new IllegalArgumentException();
 
-        final AudioInputStream ais = getAudioInputStreamFromFile(filename);
-
-        try {
+        try (AudioInputStream ais = getAudioInputStreamFromFile(filename)) {
             Clip clip = AudioSystem.getClip();
             // Clip clip = (Clip) AudioSystem.getLine(new Line.Info(Clip.class));
             clip.open(ais);
             clip.loop(Clip.LOOP_CONTINUOUSLY);
         }
         catch (IOException | LineUnavailableException e) {
-            System.out.println(e);
+            System.err.println(e);
+            return;
         }
 
         // keep JVM open
@@ -854,7 +992,7 @@ public final class StdAudioStereo {
                        Thread.sleep(1000);
                     }
                     catch (InterruptedException e) {
-                        System.out.println(e);
+                        System.err.println(e);
                     }
                 }
             }
@@ -863,13 +1001,16 @@ public final class StdAudioStereo {
 
 
     /**
-     * Starts recording audio samples.
-     * This includes all calls to {@code play()} that take samples as arguments,
-     * but not calls to {@code play()} that play audio files.
+     * Starts recording audio samples from calls to the {@code play} methods,
+     * including {@link #play(String)}. Playback started with
+     * {@link #playInBackground(String)} is excluded from the recording.
+     * <p>
+     * Do not call this method while another thread is executing
+     * a {@code play()} method or {@link #stopRecording()}.
      *
-     * @throws IllegalArgumentException if recording mode is already on
+     * @throws IllegalStateException if recording is already in progress
      */
-    public static void startRecording() {
+    public static synchronized void startRecording() {
         if (!isRecording) {
             recordedSamplesLeft = new QueueOfDoubles();
             recordedSamplesRight = new QueueOfDoubles();
@@ -882,10 +1023,13 @@ public final class StdAudioStereo {
 
     /**
      * Stops recording audio samples.
+     * <p>
+     * Do not call this method while another thread is executing
+     * a {@code play()} method or {@link #startRecording()}.
      *
-     * @throws IllegalArgumentException if recording mode is not currently on
+     * @throws IllegalStateException if recording is not in progress
      */
-    public static void stopRecording() {
+    public static synchronized void stopRecording() {
         if (isRecording) {
             isRecording = false;
         }
@@ -899,11 +1043,11 @@ public final class StdAudioStereo {
      * between the last calls to {@link startRecording()} and {@link stopRecording()}.
      *
      * @return the array of samples
-     * @throws IllegalArgumentException unless {@code startRecording} and
-     *         {@code stopRecording} were previously called in the appropriate order
+     * @throws IllegalStateException if recording has never been started
+     *         or is still in progress
      */
-    public static double[] getRecordingLeft() {
-        if (recordedSamplesRight != null) {
+    public static synchronized double[] getRecordingLeft() {
+        if (recordedSamplesLeft == null) {
            throw new IllegalStateException("getRecordingLeft() must be called after startRecording()");
         }
 
@@ -920,11 +1064,11 @@ public final class StdAudioStereo {
      * between the last calls to {@link startRecording()} and {@link stopRecording()}.
      *
      * @return the array of samples
-     * @throws IllegalArgumentException unless {@code startRecording} and
-     *         {@code stopRecording} were previously called in the appropriate order
+     * @throws IllegalStateException if recording has never been started
+     *         or is still in progress
      */
-    public static double[] getRecordingRight() {
-        if (recordedSamplesRight != null) {
+    public static synchronized double[] getRecordingRight() {
+        if (recordedSamplesRight == null) {
            throw new IllegalStateException("getRecordingRight() must be called after startRecording()");
         }
 
@@ -937,21 +1081,21 @@ public final class StdAudioStereo {
     }
 
     /**
-     * Returns the array of samples that was recorded in the right channel in
-     * between the last calls to {@link startRecording()} and {@link stopRecording()},
-     * by taking the average of the samples in the left and right channels.
+     * Returns the most recent recording in monaural form.
+     * Each sample is the average of the corresponding samples
+     * in the left and right channels.
      *
-     * @return the array of samples
-     * @throws IllegalArgumentException unless {@code startRecording} and
-     *         {@code stopRecording} were previously called in the appropriate order
+     * @return the array of monaural samples
+     * @throws IllegalStateException if recording has never been started
+     *         or is still in progress
      */
-    public static double[] getRecordingMono() {
-        if (recordedSamplesRight != null) {
-           throw new IllegalStateException("getRecording() must be called after startRecording()");
+    public static synchronized double[] getRecordingMono() {
+        if (recordedSamplesRight == null) {
+           throw new IllegalStateException("getRecordingMono() must be called after startRecording()");
         }
 
         if (isRecording) {
-            throw new IllegalStateException("getRecording() must be called after stopRecording()");
+            throw new IllegalStateException("getRecordingMono() must be called after stopRecording()");
         }
 
         double[] left = getRecordingLeft();
@@ -1019,7 +1163,7 @@ public final class StdAudioStereo {
         // 440 Hz (left speaker) and 220Hz (right speaker) for 1 second
         double freq1 = 440.0;
         double freq2 = 220.0;
-        for (int i = 0; i <= StdAudioStereo.SAMPLE_RATE; i++) {
+        for (int i = 0; i < StdAudioStereo.SAMPLE_RATE; i++) {
             double sampleLeft  = 0.5 * Math.sin(2*Math.PI * freq1 * i / StdAudioStereo.SAMPLE_RATE);
             double sampleRight = 0.5 * Math.sin(2*Math.PI * freq2 * i / StdAudioStereo.SAMPLE_RATE);
             StdAudioStereo.play(sampleLeft, sampleRight);
@@ -1036,10 +1180,6 @@ public final class StdAudioStereo {
             StdAudioStereo.play(base + "BassDrum.wav");
             StdAudioStereo.play(base + "SnareDrum.wav");
         }
-
-        // need to call this in non-interactive stuff so the program doesn't terminate
-        // until all the sound leaves the speaker.
-        StdAudioStereo.drain();
     }
 }
 

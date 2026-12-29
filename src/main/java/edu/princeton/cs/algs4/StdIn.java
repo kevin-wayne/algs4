@@ -9,6 +9,8 @@
 
 package edu.princeton.cs.algs4;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.InputMismatchException;
 import java.util.Locale;
@@ -25,8 +27,8 @@ import java.util.regex.Pattern;
  *      and converting each to a number, string, or boolean
  *  <li>those for reading characters from standard input, one at a time
  *  <li>those for reading lines from standard input, one at a time
- *  <li>those for reading a sequence of values of the same type from standard input,
- *      and returning the values in an array
+ *  <li>those for reading all remaining input and returning it as an array
+ *      or as a single string
  *  </ul>
  *  <p>
  *  Generally, it is best not to mix functions from the different
@@ -37,9 +39,10 @@ import java.util.regex.Pattern;
  *  Java classpath. If you used our autoinstaller, you should be all set.
  *  Otherwise, either download
  *  <a href = "https://introcs.cs.princeton.edu/java/code/stdlib.jar">stdlib.jar</a>
- *  and add to your Java classpath or download
+ *  and add it to your Java classpath, or download both
  *  <a href = "https://introcs.cs.princeton.edu/java/stdlib/StdIn.java">StdIn.java</a>
- *  and put a copy in your working directory.
+ *  and <a href = "https://introcs.cs.princeton.edu/java/stdlib/StdOut.java">StdOut.java</a>
+ *  and put them in your working directory.
  *  <p>
  *  <b>Reading tokens from standard input and converting to numbers and strings.</b>
  *  You can use the following methods to read numbers, strings, and booleans
@@ -73,7 +76,7 @@ import java.util.regex.Pattern;
  *  from those in {@link Double#valueOf(String)},
  *  but unlikely to be of concern to most programmers.
  *  <p>
- *  As an example, the following code fragment reads integers from standard input,
+ *  As an example, the following code fragment reads doubles from standard input,
  *  one at a time, and prints them one per line.
  *  <pre>
  *  while (!StdIn.isEmpty()) {
@@ -128,26 +131,20 @@ import java.util.regex.Pattern;
  *  }
  *  </pre>
  *  <p>
- *  <b>Reading a sequence of values of the same type from standard input.</b>
- *  You can use the following methods to read a sequence numbers, strings,
- *  or booleans (all of the same type) from standard input:
+ *  <b>Reading all remaining input.</b>
  *  <ul>
- *  <li> {@link #readAllDoubles()}
- *  <li> {@link #readAllInts()}
- *  <li> {@link #readAllLongs()}
- *  <li> {@link #readAllStrings()}
- *  <li> {@link #readAllLines()}
- *  <li> {@link #readAll()}
+ *  <li> {@link #readAllDoubles()} returns an array of doubles.
+ *  <li> {@link #readAllInts()} returns an array of integers.
+ *  <li> {@link #readAllLongs()} returns an array of longs.
+ *  <li> {@link #readAllStrings()} returns the tokens as an array of strings.
+ *  <li> {@link #readAllLines()} returns the lines as an array of strings.
+ *  <li> {@link #readAll()} returns a single string, including whitespace.
  *  </ul>
  *  <p>
- *  The first three methods read of all of remaining token on standard input
- *  and converts the tokens to values of
- *  the specified type, as in the corresponding
- *  {@code readDouble}, {@code readInt}, and {@code readString()} methods.
- *  The {@code readAllLines()} method reads all remaining lines on standard
- *  input and returns them as an array of strings.
- *  The {@code readAll()} method reads all remaining input on standard
- *  input and returns it as a string.
+ *  The first three methods parse each token using
+ *  {@link Double#parseDouble(String)}, {@link Integer#parseInt(String)},
+ *  and {@link Long#parseLong(String)}, respectively.
+ *  They throw a {@link NumberFormatException} if any token cannot be parsed.
  *  <p>
  *  As an example, the following code fragment reads all of the remaining
  *  tokens from standard input and returns them as an array of strings.
@@ -161,7 +158,7 @@ import java.util.regex.Pattern;
  *  The main differences are summarized below:
  *  <ul>
  *  <li> {@code StdIn} is a set of static methods and reads
- *       reads input from only standard input. It is suitable for use before
+ *       input from only standard input. It is suitable for use before
  *       a programmer knows about objects.
  *       See {@link In} for an object-oriented version that handles
  *       input from files, URLs,
@@ -177,6 +174,8 @@ import java.util.regex.Pattern;
  *  <li> {@code StdIn} has convenient methods for reading a single
  *       character; reading in sequences of integers, doubles, or strings;
  *       and reading in all of the remaining input.
+ *  <li> If a read fails because of an I/O error, {@code StdIn} throws an
+ *       {@link UncheckedIOException} with the original exception as its cause.
  *  </ul>
  *  <p>
  *  Historical note: {@code StdIn} preceded {@code Scanner}; when
@@ -196,8 +195,8 @@ import java.util.regex.Pattern;
  *  <p>
  *  <b>Known bugs.</b>
  *  Java's UTF-8 encoding does not recognize the optional
- *  <a href = "http://bugs.sun.com/bugdatabase/view_bug.do?bug_id=4508058">byte-order mask</a>.
- *  If the input begins with the optional byte-order mask, {@code StdIn}
+ *  <a href = "http://bugs.sun.com/bugdatabase/view_bug.do?bug_id=4508058">byte-order mark</a>.
+ *  If the input begins with the optional byte-order mark, {@code StdIn}
  *  will have an extra character {@code \}{@code uFEFF} at the beginning.
  *  <p>
  *  <b>Reference.</b>
@@ -241,43 +240,52 @@ public final class StdIn {
     //// with all methods changed from "public" to "public static"
 
    /**
-     * Returns true if standard input is empty (except possibly for whitespace).
-     * Use this method to know whether the next call to {@link #readString()},
-     * {@link #readDouble()}, etc. will succeed.
+     * Returns true if standard input has no more tokens.
+     * A remaining token need not be a valid number.
      *
-     * @return {@code true} if standard input is empty (except possibly
-     *         for whitespace); {@code false} otherwise
+     * @return {@code true} if standard input has no more tokens,
+     *         and {@code false} otherwise
      */
     public static boolean isEmpty() {
-        return !scanner.hasNext();
+        boolean empty = !scanner.hasNext();
+        checkForError();
+        return empty;
     }
 
    /**
      * Returns true if standard input has a next line.
      * Use this method to know whether the
      * next call to {@link #readLine()} will succeed.
-     * This method is functionally equivalent to {@link #hasNextChar()}.
+     * Unlike {@link #hasNextChar()}, this method may block until
+     * a line separator or the end of the input is encountered.
      *
      * @return {@code true} if standard input has more input (including whitespace);
      *         {@code false} otherwise
      */
     public static boolean hasNextLine() {
-        return scanner.hasNextLine();
+        boolean result = scanner.hasNextLine();
+        checkForError();
+        return result;
     }
 
     /**
      * Returns true if standard input has more input (including whitespace).
      * Use this method to know whether the next call to {@link #readChar()} will succeed.
-     * This method is functionally equivalent to {@link #hasNextLine()}.
+     * Unlike {@link #hasNextLine()}, this method need not wait
+     * for a complete line of input.
      *
      * @return {@code true} if standard input has more input (including whitespace);
      *         {@code false} otherwise
      */
     public static boolean hasNextChar() {
-        scanner.useDelimiter(EMPTY_PATTERN);
-        boolean result = scanner.hasNext();
-        scanner.useDelimiter(WHITESPACE_PATTERN);
-        return result;
+        try {
+            scanner.useDelimiter(EMPTY_PATTERN);
+            return scanner.hasNext();
+        }
+        finally {
+            scanner.useDelimiter(WHITESPACE_PATTERN);
+            checkForError();
+        }
     }
 
 
@@ -288,14 +296,15 @@ public final class StdIn {
      *         {@code null} if no such line
      */
     public static String readLine() {
-        String line;
         try {
-            line = scanner.nextLine();
+            return scanner.nextLine();
         }
         catch (NoSuchElementException e) {
-            line = null;
+            return null;
         }
-        return line;
+        finally {
+            checkForError();
+        }
     }
 
     /**
@@ -308,33 +317,38 @@ public final class StdIn {
         try {
             scanner.useDelimiter(EMPTY_PATTERN);
             String ch = scanner.next();
-            assert ch.length() == 1 : "Internal (Std)In.readChar() error!"
+            assert ch.length() == 1 : "Internal StdIn.readChar() error!"
                 + " Please contact the authors.";
-            scanner.useDelimiter(WHITESPACE_PATTERN);
             return ch.charAt(0);
         }
         catch (NoSuchElementException e) {
             throw new NoSuchElementException("attempts to read a 'char' value from standard input, "
                                            + "but no more tokens are available");
         }
+        finally {
+            scanner.useDelimiter(WHITESPACE_PATTERN);
+            checkForError();
+        }
     }
 
    /**
-     * Reads and returns the remainder of the input, as a string.
+     * Reads and returns all remaining input, including whitespace.
+     * Returns the empty string if no input remains.
      *
-     * @return the remainder of the input, as a string
-     * @throws NoSuchElementException if standard input is empty
+     * @return the remainder of standard input, as a string
      */
     public static String readAll() {
-        if (!scanner.hasNextLine())
-            return "";
+        if (!hasNextLine()) return "";
 
-        String result = scanner.useDelimiter(EVERYTHING_PATTERN).next();
-        // not that important to reset delimiter, since now scanner is empty
-        scanner.useDelimiter(WHITESPACE_PATTERN); // but let's do it anyway
-        return result;
+        try {
+            scanner.useDelimiter(EVERYTHING_PATTERN);
+            return scanner.next();
+        }
+        finally {
+            scanner.useDelimiter(WHITESPACE_PATTERN);
+            checkForError();
+        }
     }
-
 
    /**
      * Reads the next token from standard input and returns it as a {@code String}.
@@ -349,6 +363,9 @@ public final class StdIn {
         catch (NoSuchElementException e) {
             throw new NoSuchElementException("attempts to read a 'String' value from standard input, "
                                            + "but no more tokens are available");
+        }
+        finally {
+            checkForError();
         }
     }
 
@@ -369,10 +386,12 @@ public final class StdIn {
                                            + "but the next token is \"" + token + "\"");
         }
         catch (NoSuchElementException e) {
-            throw new NoSuchElementException("attemps to read an 'int' value from standard input, "
+            throw new NoSuchElementException("attempts to read an 'int' value from standard input, "
                                            + "but no more tokens are available");
         }
-
+        finally {
+            checkForError();
+        }
     }
 
    /**
@@ -395,6 +414,9 @@ public final class StdIn {
             throw new NoSuchElementException("attempts to read a 'double' value from standard input, "
                                            + "but no more tokens are available");
         }
+        finally {
+            checkForError();
+        }
     }
 
    /**
@@ -415,7 +437,10 @@ public final class StdIn {
         }
         catch (NoSuchElementException e) {
             throw new NoSuchElementException("attempts to read a 'float' value from standard input, "
-                                           + "but there no more tokens are available");
+                                           + "but no more tokens are available");
+        }
+        finally {
+            checkForError();
         }
     }
 
@@ -439,6 +464,9 @@ public final class StdIn {
             throw new NoSuchElementException("attempts to read a 'long' value from standard input, "
                                            + "but no more tokens are available");
         }
+        finally {
+            checkForError();
+        }
     }
 
    /**
@@ -460,6 +488,9 @@ public final class StdIn {
         catch (NoSuchElementException e) {
             throw new NoSuchElementException("attempts to read a 'short' value from standard input, "
                                            + "but no more tokens are available");
+        }
+        finally {
+            checkForError();
         }
     }
 
@@ -483,6 +514,9 @@ public final class StdIn {
             throw new NoSuchElementException("attempts to read a 'byte' value from standard input, "
                                            + "but no more tokens are available");
         }
+        finally {
+            checkForError();
+        }
     }
 
     /**
@@ -496,20 +530,21 @@ public final class StdIn {
      *    ignoring case
      */
     public static boolean readBoolean() {
+        String token;
         try {
-            String token = readString();
-            if ("true".equalsIgnoreCase(token))  return true;
-            if ("false".equalsIgnoreCase(token)) return false;
-            if ("1".equals(token))               return true;
-            if ("0".equals(token))               return false;
-            throw new InputMismatchException("attempts to read a 'boolean' value from standard input, "
-                                           + "but the next token is \"" + token + "\"");
+            token = readString();
         }
         catch (NoSuchElementException e) {
             throw new NoSuchElementException("attempts to read a 'boolean' value from standard input, "
                                            + "but no more tokens are available");
         }
 
+        if ("true".equalsIgnoreCase(token))  return true;
+        if ("false".equalsIgnoreCase(token)) return false;
+        if ("1".equals(token))               return true;
+        if ("0".equals(token))               return false;
+        throw new InputMismatchException("attempts to read a 'boolean' value from standard input, "
+                                       + "but the next token is \"" + token + "\"");
     }
 
     /**
@@ -518,17 +553,9 @@ public final class StdIn {
      * @return all remaining tokens on standard input, as an array of strings
      */
     public static String[] readAllStrings() {
-        // we could use readAll.trim().split(), but that's not consistent
-        // because trim() uses characters 0x00..0x20 as whitespace
-        String[] tokens = WHITESPACE_PATTERN.split(readAll());
-        if (tokens.length == 0 || tokens[0].length() > 0)
-            return tokens;
-
-        // don't include first token if it is leading whitespace
-        String[] decapitokens = new String[tokens.length-1];
-        for (int i = 0; i < tokens.length - 1; i++)
-            decapitokens[i] = tokens[i+1];
-        return decapitokens;
+        String input = readAll().strip();
+        if (input.isEmpty()) return new String[0];
+        return WHITESPACE_PATTERN.split(input);
     }
 
     /**
@@ -547,7 +574,7 @@ public final class StdIn {
      * Reads all remaining tokens from standard input, parses them as integers, and returns
      * them as an array of integers.
      * @return all remaining integers on standard input, as an array
-     * @throws InputMismatchException if any token cannot be parsed as an {@code int}
+     * @throws NumberFormatException if any token cannot be parsed as an {@code int}
      */
     public static int[] readAllInts() {
         String[] fields = readAllStrings();
@@ -561,7 +588,7 @@ public final class StdIn {
      * Reads all remaining tokens from standard input, parses them as longs, and returns
      * them as an array of longs.
      * @return all remaining longs on standard input, as an array
-     * @throws InputMismatchException if any token cannot be parsed as a {@code long}
+     * @throws NumberFormatException if any token cannot be parsed as an {@code long}
      */
     public static long[] readAllLongs() {
         String[] fields = readAllStrings();
@@ -575,7 +602,7 @@ public final class StdIn {
      * Reads all remaining tokens from standard input, parses them as doubles, and returns
      * them as an array of doubles.
      * @return all remaining doubles on standard input, as an array
-     * @throws InputMismatchException if any token cannot be parsed as a {@code double}
+     * @throws NumberFormatException if any token cannot be parsed as an {@code double}
      */
     public static double[] readAllDoubles() {
         String[] fields = readAllStrings();
@@ -608,7 +635,7 @@ public final class StdIn {
      * Reads all remaining tokens, parses them as integers, and returns
      * them as an array of integers.
      * @return all remaining integers, as an array
-     * @throws InputMismatchException if any token cannot be parsed as an {@code int}
+     * @throws NumberFormatException if any token cannot be parsed as an {@code int}
      * @deprecated Replaced by {@link #readAllInts()}.
      */
     @Deprecated
@@ -620,7 +647,7 @@ public final class StdIn {
      * Reads all remaining tokens, parses them as doubles, and returns
      * them as an array of doubles.
      * @return all remaining doubles, as an array
-     * @throws InputMismatchException if any token cannot be parsed as a {@code double}
+     * @throws NumberFormatException if any token cannot be parsed as an {@code double}
      * @deprecated Replaced by {@link #readAllDoubles()}.
      */
     @Deprecated
@@ -638,6 +665,12 @@ public final class StdIn {
         return readAllStrings();
     }
 
+    // Scanner treats an I/O error as end of input
+    // and saves the exception.
+    private static void checkForError() {
+        IOException e = scanner.ioException();
+        if (e != null) throw new UncheckedIOException(e);
+    }
 
     /**
      * Interactive test of basic functionality.
