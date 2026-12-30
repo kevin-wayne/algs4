@@ -172,25 +172,29 @@ public class TST<Value> {
      * @throws IllegalArgumentException if {@code query} is {@code null}
      */
     public String longestPrefixOf(String query) {
+        return longestPrefixOf(query, 0);
+    }
+
+    // Find the longest prefix of query.substring(start) without copying the suffix.
+    String longestPrefixOf(String query, int start) {
         if (query == null) {
             throw new IllegalArgumentException("calls longestPrefixOf() with null argument");
         }
-        if (query.length() == 0) return null;
-        int length = 0;
+        int end = start;
         Node<Value> x = root;
-        int i = 0;
+        int i = start;
         while (x != null && i < query.length()) {
             char c = query.charAt(i);
             if      (c < x.c) x = x.left;
             else if (c > x.c) x = x.right;
             else {
                 i++;
-                if (x.val != null) length = i;
+                if (x.val != null) end = i;
                 x = x.mid;
             }
         }
-        if (length == 0) return null;
-        else return query.substring(0, length);
+        if (end == start) return null;
+        else return query.substring(start, end);
     }
 
     /**

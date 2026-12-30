@@ -18,12 +18,8 @@ package edu.princeton.cs.algs4;
  *  and expanding a binary input using LZW compression over the 8-bit extended
  *  ASCII alphabet with 12-bit codewords.
  *  <p>
- *  WARNING: Starting with Oracle Java 7u6, the substring method takes time and
- *  space linear in the length of the extracted substring (instead of constant
- *  time an space as in earlier versions). As a result, compression takes
- *  quadratic time. TODO: fix.
- *  See <a href = "http://java-performance.info/changes-to-string-java-1-7-0_06/">this article</a>
- *  for more details.
+ *  Compression keeps an index into the input string. Copying the remaining
+ *  suffix after each match would take quadratic time on modern Java runtimes.
  *  <p>
  *  For additional documentation,
  *  see <a href="https://algs4.cs.princeton.edu/55compression">Section 5.5</a> of
@@ -55,13 +51,14 @@ public class LZW {
 
         int code = R+1;  // R is codeword for EOF
 
-        while (input.length() > 0) {
-            String s = st.longestPrefixOf(input);  // Find max prefix match s.
-            BinaryStdOut.write(st.get(s), W);      // Print s's encoding.
-            int t = s.length();
-            if (t < input.length() && code < L)    // Add s to symbol table.
-                st.put(input.substring(0, t + 1), code++);
-            input = input.substring(t);            // Scan past s in input.
+        int start = 0;
+        while (start < input.length()) {
+            String s = st.longestPrefixOf(input, start);  // Find max prefix match s.
+            BinaryStdOut.write(st.get(s), W);             // Print s's encoding.
+            int end = start + s.length();
+            if (end < input.length() && code < L)         // Add s and the next character.
+                st.put(input.substring(start, end + 1), code++);
+            start = end;
         }
         BinaryStdOut.write(R, W);
         BinaryStdOut.close();
